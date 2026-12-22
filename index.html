@@ -1658,17 +1658,31 @@ let voices=[];const loadV=()=>{try{voices=speechSynthesis.getVoices()}catch(e){}
 const akey=t=>String(t).replace(/[«»"،,.؟?!:]/g,'').trim();
 let curAudio=null,readStop=false;
 function stopAudio(){readStop=true;try{speechSynthesis.cancel()}catch(e){}if(curAudio){curAudio.pause();curAudio=null}}
-function speak(text,slow=S.slow){
- return new Promise(res=>{
+const clipOf=k=>DB.audio[k]||BUILTIN_AUDIO[k];
+const wordsOf=t=>String(t).replace(/<[^>]+>/g,' ').split(/\s+/).map(akey).filter(w=>/[\u0600-\u06FF]/.test(w));
+const chainOK=t=>{const ws=wordsOf(t);return ws.length>1&&ws.every(clipOf)};
+const arVoice=()=>{loadV();const a=voices.filter(v=>/^ar/i.test(v.lang));return a.find(v=>/natural|online|google/i.test(v.name))||a[0]||null};
+const canSay=t=>!!(clipOf(akey(t))||chainOK(t)||arVoice()||!('speechSynthesis' in window)||!voices.length);
+let chainId=0;
+function playClip(clip,rate){return new Promise(r=>{const a=new Audio(clip);a.playbackRate=rate;curAudio=a;a.onended=a.onerror=()=>r();a.play().then(()=>sndState('ok')).catch(()=>r())})}
+function speak(text,slow=S.slow,els){
+ return new Promise(async res=>{
   try{speechSynthesis.cancel()}catch(e){} if(curAudio){curAudio.pause();curAudio=null}
+  const my=++chainId;
+  if(!clipOf(akey(text))&&!(slow&&BUILTIN_AUDIO[akey(text)+'|slow'])&&chainOK(text)){
+   const ws=wordsOf(text);readStop=false;
+   for(let i=0;i<ws.length;i++){if(readStop||my!==chainId)break;const e=els&&els[i];if(e)e.classList.add('on');await playClip(clipOf(ws[i]),slow?.75:1);if(e)e.classList.remove('on');if(!readStop&&my===chainId)await new Promise(r=>setTimeout(r,slow?220:90))}
+   return res()}
   const k=akey(text),sl=slow&&BUILTIN_AUDIO[k+'|slow'],clip=sl||DB.audio[k]||BUILTIN_AUDIO[k];
   if(clip){const a=new Audio(clip);a.playbackRate=slow&&!sl?.75:1;curAudio=a;a.onended=()=>res();a.onerror=()=>{sndState('bad');toast('تعذّر تشغيل الملف الصوتي في هذا المتصفح.');res()};a.play().then(()=>sndState('ok')).catch(e=>{sndState('bad');toast('المتصفح منع تشغيل الصوت ('+(e&&e.name||'')+'). اضغط زر الاستماع مرة أخرى.');res()});return}
   if(!('speechSynthesis' in window)){toast('هذا المتصفح لا يدعم النطق الآلي.');return res()}
   const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';
-  loadV();const v=voices.find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;else if(voices.length){toast('هذه الكلمة لم تُسجَّل بعد، وجهازك لا يحوي صوتًا عربيًا آليًا. أزرار «استمع» و«اقرأ لي» تعمل لأنها مسجّلة.');return res()}
+  const v=arVoice();if(v)u.voice=v;else if(voices.length){toast('هذا الجزء لم يُسجَّل بعد، وجهازك لا يحوي صوتًا عربيًا آليًا. افتح المنصة في متصفح Microsoft Edge لتسمع كل الكلمات بصوت عربي مجاني.');return res()}
   u.rate=slow?.6:.9;u.onstart=()=>sndState('ok');u.onend=u.onerror=()=>res();speechSynthesis.speak(u);
  });
 }
+const hideMute=()=>{document.querySelectorAll('[data-say]').forEach(b=>{b.hidden=!canSay(b.dataset.say)})};
+try{new MutationObserver(()=>hideMute()).observe(document.documentElement,{childList:true,subtree:true});speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',hideMute)}catch(e){}
 const sayBtn=(t,label='استمع')=>`<button class="btn sm" data-say="${esc(t)}">🔊 ${label}</button>`;
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-say]');if(b){speak(b.dataset.say);return}
@@ -1911,7 +1925,7 @@ function passage(box,it){
  <div class="row" id="tnav" style="margin-top:6px" ${track?'':'hidden'}><button class="btn sm" id="tp">الجملة السابقة</button><button class="btn sm pri" id="tn">الجملة التالية</button><span class="small mut">الجملة التالية مسطّرة: اقرأها بعينك أولًا، ثم بصوتك.</span></div>
  <p class="small mut">اضغط أي كلمة لتسمعها.${it.partial?' التشكيل جزئي في هذا المستوى.':''}</p>`+nextBtn();
  const paint=()=>$$('.sent').forEach((e,i)=>{e.classList.toggle('cur',i===cur);e.classList.toggle('nxt',track&&i===cur+1);e.classList.toggle('dim',track&&cur>=0&&i!==cur&&i!==cur+1)});
- $('#rtm').onclick=async()=>{readStop=false;const kb=akey(it.body);if(DB.audio[kb]||BUILTIN_AUDIO[kb]){$$('.sent').forEach(e=>e.classList.add('cur'));await speak(it.body);$$('.sent').forEach(e=>e.classList.remove('cur'));return}for(let i=Math.max(0,cur);i<ss.length;i++){if(readStop)break;cur=i;paint();await speak(ss[i].replace(/[«»]/g,''));}if(!readStop){cur=-1;paint()}};
+ $('#rtm').onclick=async()=>{readStop=false;const kb=akey(it.body);if(!canSay(it.body)&&!ss.every(canSay)){toast('هذا النص لم يُسجَّل بعد. افتحه في متصفح Microsoft Edge لتسمعه بصوت عربي مجاني.');return}if(DB.audio[kb]||BUILTIN_AUDIO[kb]){$$('.sent').forEach(e=>e.classList.add('cur'));await speak(it.body);$$('.sent').forEach(e=>e.classList.remove('cur'));return}for(let i=Math.max(0,cur);i<ss.length;i++){if(readStop)break;cur=i;paint();await speak(ss[i].replace(/[«»]/g,''),S.slow,$$('.sent[data-s="'+i+'"] .w'));}if(!readStop){cur=-1;paint()}};
  $('#stp').onclick=()=>stopAudio();
  $('#trk').onclick=()=>{track=!track;$('#tnav').hidden=!track;$('#trk').textContent=track?'إلغاء التتبع':'تتبّع السطر';if(track&&cur<0)cur=0;paint()};
  $('#tn').onclick=()=>{cur=Math.min(ss.length-1,cur+1);paint()};$('#tp').onclick=()=>{cur=Math.max(0,cur-1);paint()};
