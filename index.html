@@ -3041,7 +3041,7 @@ function vDoc(){const d=DOCS.find(x=>x.id==S.arg)||DOCS[0];
  fetch('docs/'+d.id+'.html').then(r=>{if(!r.ok)throw 0;return r.text()}).then(h=>{if(S.view!=='doc'||S.arg!==d.id&&S.arg)return;$('#dBody').innerHTML=h;$('#dPrint').disabled=false;$('#dPrint').onclick=()=>printView({kind:'html',title:d.t,html:'<div class="docv">'+h.replace(/<button class="btn sm dspk">[^<]*<\/button>/g,'')+'</div>'})}).catch(()=>{$('#dBody').innerHTML='<p>تعذّر فتح الكراسة. تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p>'})}
 
 /* كراسة الأساسيات التفاعلية: basics.js */
-const BX=typeof AqraBasics==='function'?AqraBasics({S,$,$$,esc,words,sayBtn,shuffle,plain,now,stu,go,addLog,newRun,record,advance,nextBtn,bindNext,celebrate,speak,toast,kbHtml,bindKb,skill:k=>SKEY[k].n,render:()=>render(),run:()=>RUN,db:()=>DB,hasAudio:t=>!!(DB.audio[akey(t)]||BUILTIN_AUDIO[akey(t)])}):null;
+const BX=typeof AqraBasics==='function'?AqraBasics({S,$,$$,esc,words,sayBtn,shuffle,plain,now,stu,go,addLog,newRun,record,advance,nextBtn,bindNext,celebrate,speak,toast,kbHtml,bindKb,skill:k=>SKEY[k].n,render:()=>render(),run:()=>RUN,db:()=>DB,hasAudio:t=>!!clipOf(akey(t))||chainOK(t)}):null;
 
 render();
 }
