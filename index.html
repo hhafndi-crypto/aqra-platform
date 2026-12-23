@@ -1682,7 +1682,17 @@ const akey=t=>String(t)[0]==='§'?String(t):String(t).replace(/[«»"،,.؟?!:]/
 let curAudio=null,readStop=false;
 function stopAudio(){readStop=true;try{speechSynthesis.cancel()}catch(e){}if(curAudio){curAudio.pause();curAudio=null}}
 if(typeof LESSON_AUDIO!=='undefined')for(const k in LESSON_AUDIO)BUILTIN_AUDIO[k]=BUILTIN_AUDIO[k]||LESSON_AUDIO[k];
-const clipOf=k=>DB.audio[k]||BUILTIN_AUDIO[k];
+/* المفتاح الذي سُجّلت به الكلمة: كما هي، ثم بلا «؛» و«…» والأقواس، ثم بعد توحيد طريقة التشكيل.
+   ومقطع النص القصير («§رقم:من-إلى») نبحث له عن تسجيل مستقل أولًا، لأن المقتطع من القراءة يلتصق بجيرانه. */
+let NIX=null;const RK=new Map();
+function resolveKey(k){
+ if(BUILTIN_AUDIO[k])return k;if(!DL)return '';if(RK.has(k))return RK.get(k);
+ let t=k;if(k[0]==='§'){t=DL.refText(k,3);if(!t){RK.set(k,'');return ''}}
+ t=akey(t).replace(/[؛…()\[\]]/g,'').replace(/\s+/g,' ').trim();let r=BUILTIN_AUDIO[t]?t:'';
+ if(!r&&t&&!/\s/.test(t)&&/[\u064B-\u0652]/.test(t)){if(!NIX){NIX=new Map();for(const x in BUILTIN_AUDIO)if(!/[\s|]/.test(x)){const n=DL.norm(x);if(n&&!NIX.has(n))NIX.set(n,x)}}r=NIX.get(DL.norm(t))||''}
+ RK.set(k,r);return r}
+const builtinOf=k=>BUILTIN_AUDIO[resolveKey(k)];
+const clipOf=k=>DB.audio[k]||DB.audio[resolveKey(k)]||builtinOf(k);
 const wordsOf=t=>String(t).replace(/<[^>]+>/g,' ').split(/\s+/).map(akey).filter(w=>/[\u0600-\u06FF]/.test(w));
 const wordClip=w=>clipOf(w)||DL?.slice(w);
 const chainOK=t=>{const ws=wordsOf(t);return ws.length>1&&ws.every(wordClip)};
@@ -1698,7 +1708,7 @@ function speak(text,slow=S.slow,els){
    const ws=wordsOf(text);readStop=false;
    for(let i=0;i<ws.length;i++){if(readStop||my!==chainId)break;const e=els&&els[i];if(e)e.classList.add('on');await (clipOf(ws[i])?playClip(clipOf(ws[i]),slow?.75:1):DL.playSlice(DL.slice(ws[i]),slow));if(e)e.classList.remove('on');if(!readStop&&my===chainId)await new Promise(r=>setTimeout(r,slow?220:90))}
    return res()}
-  const k=akey(text),sl=slow&&BUILTIN_AUDIO[k+'|slow'],clip=sl||DB.audio[k]||BUILTIN_AUDIO[k];
+  const k=akey(text),sl=slow&&BUILTIN_AUDIO[k+'|slow'],clip=sl||clipOf(k);
   if(clip){const a=new Audio(clip);a.playbackRate=slow&&!sl?.75:1;curAudio=a;a.onended=()=>res();a.onerror=()=>{sndState('bad');toast('تعذّر تشغيل الملف الصوتي في هذا المتصفح.');res()};a.play().then(()=>sndState('ok')).catch(e=>{if(e&&e.name==='AbortError')return res();sndState('bad');toast('المتصفح منع تشغيل الصوت ('+(e&&e.name||'')+'). اضغط زر الاستماع مرة أخرى.');res()});return}
   if(!('speechSynthesis' in window)){toast('هذا المتصفح لا يدعم النطق الآلي.');return res()}
   const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';
@@ -1713,7 +1723,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-say]');if(b){speak(b.dataset.say);return}
  const w=e.target.closest('.w');if(w){$$('.w.on').forEach(x=>x.classList.remove('on'));w.classList.add('on');speak(w.dataset.w).then(()=>w.classList.remove('on'))}
 });
-const words=t=>esc(t).split(/\s+/).map(x=>`<span class="w" data-w="${esc(akey(x.replace(/&[a-z]+;/g,'')))}">${x}</span>`).join(' ');
+const words=t=>esc(t).split(/\s+/).map(x=>!/[\u0621-\u064A]/.test(x)?x:`<span class="w" data-w="${esc(akey(x.replace(/&[a-z]+;/g,'')))}">${x}</span>`).join(' ');
 const sentences=t=>String(t).split(/(?<=[.!؟])\s+/).filter(Boolean);
 
 function soundTest(){
@@ -3049,10 +3059,12 @@ function vFBank(){if(!bankOK()){$('#app').innerHTML='<div class="card"><p>تعذ
  const aud=()=>{if(!au){au=new Audio('media/bank/bk'+i+'.mp3');au.preload='auto';au.onerror=()=>toast('الصوت غير متاح الآن.')}return au};
  const hlAt=t=>{let k=-1;if(T){for(let j=0;j<ws.length;j++){if(T[2*j]/100<=t+0.02)k=j;else break}}ws.forEach((e,j)=>e.classList.toggle('hl',j===k))};
  const slice=(s,e,hl)=>{stop();const a=aud();mode='slice';const go=()=>{a.currentTime=Math.max(0,s);a.play().then(()=>sndState('ok')).catch(()=>{});const loop=()=>{if(mode!=='slice'||a.paused)return;if(hl)hlAt(a.currentTime);if(a.currentTime>=e){a.pause();if(hl)ws.forEach(x=>x.classList.remove('hl'));return}raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)};if(a.readyState>=1)go();else{a.addEventListener('loadedmetadata',go,{once:true});a.load()}};
+ /* الكلمة المسجلة وحدها أوضح من مقطع القراءة */
+ const sayW=j=>{const w=fclean(ws[j].dataset.f);if(clipOf(akey(w))||!T){stop();return speak(w)}stopAudio();slice(T[2*j]/100-0.05,Math.max(T[2*j+1]/100+0.06,T[2*j]/100+0.3),false)};
  ws.forEach((e,j)=>{const f=()=>{$$('.bw.hl').forEach(x=>x.classList.remove('hl'));e.classList.add('hl');
-   if(T&&/[\u0621-\u064A]/.test(e.dataset.f)){const s=T[2*j]/100,en=T[2*j+1]/100;slice(s-0.05,Math.max(en+0.06,s+0.3),false)}else speak(fclean(e.dataset.f));
+   sayW(j);e.classList.add('hl');
    const g=gOf(e.dataset.f),pop=$('#fpop');if(!g){pop.hidden=true;return}pop.innerHTML=`${gPic(g.p,'m',g.f)}<div class="rd" style="font-size:26px">${esc(fclean(e.textContent))}</div><div>${esc(g.ar)}</div><div class="en-i" dir="ltr">${esc(g.en)}</div><div class="row"><button class="btn sm" id="fpX">إغلاق</button></div>`;fPopAt(pop,e);$('#fpX').onclick=()=>pop.hidden=true};e.onclick=f;e.onkeydown=ev=>{if(ev.key=='Enter')f()}});
- if(GB.length){const say=j=>{if(T)slice(T[2*j]/100-0.05,Math.max(T[2*j+1]/100+0.06,T[2*j]/100+0.25),false);else speak(fclean(ws[j].dataset.f))},gw=g=>g.f;fGlossTable(GB,gw,say);fDeck(GB,s?st:{},gw,say)}
+ if(GB.length){const say=sayW,gw=g=>g.f;fGlossTable(GB,gw,say);fDeck(GB,s?st:{},gw,say)}
  $$('[data-bpp]').forEach(x=>x.onclick=()=>{const pi=+x.dataset.bpp;if(!T)return speak(b.paras[pi]);let j0=0;for(let q=0;q<pi;q++)j0+=b.paras[q].split(/\s+/).filter(Boolean).length;const n=b.paras[pi].split(/\s+/).filter(Boolean).length;slice(T[2*j0]/100-0.1,T[2*(j0+n-1)+1]/100+0.25,true)});
  if(BANK_AUDIO.has(i)){let st0=null;if(!T){const tl=b.title.split(/\s+/).filter(Boolean).map(w=>w.replace(FHAR,'').length+3);const L=ws.map(e=>e.dataset.f.replace(FHAR,'').length+3);const tot=tl.reduce((a,c)=>a+c,0)+L.reduce((a,c)=>a+c,0);let acc=tl.reduce((a,c)=>a+c,0);st0=L.map(l=>{const v=acc/tot;acc+=l;return v})}
   $('#bkPlay').onclick=()=>{stop();const a=aud();mode='all';a.currentTime=0;a.play().catch(()=>{});const loop=()=>{if(mode!=='all'||a.paused)return;if(T)hlAt(a.currentTime);else{const f=a.currentTime/(a.duration||1);let k=-1;for(let j=0;j<st0.length;j++){if(st0[j]<=f)k=j;else break}ws.forEach((e,j)=>e.classList.toggle('hl',j===k))}raf=requestAnimationFrame(loop)};a.onplay=()=>{if(mode==='all')loop()};a.onended=stop};
@@ -3129,8 +3141,8 @@ const BX=typeof AqraBasics==='function'?AqraBasics({S,$,$$,esc,words,sayBtn,shuf
 /* الواجهة اليومية ووضع المراجعة: daily.js وreview.js */
 const bindLessons=()=>{$$('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(b.dataset.lesson,b.dataset.ph));$$('[data-mm]').forEach(b=>b.onclick=()=>go('mmap',{arg:b.dataset.mm,mapShown:0}));$$('[data-wd]').forEach(b=>b.onclick=()=>go('words',{arg:b.dataset.wd}))};
 const swSend=m=>{try{navigator.serviceWorker?.ready.then(r=>r.active&&r.active.postMessage(m))}catch(e){}};
-if(typeof AqraDaily==='function'&&typeof DAILY!=='undefined'&&typeof FLU_BANK!=='undefined')DL=AqraDaily({S,$,$$,esc,words,sayBtn,shuffle,plain,now,stu,go,addLog,save,toast,akey,DAY,dkey,fmtDate,newRun,record,advance,nextBtn,bindNext,celebrate,stopAudio,speak,sndState,streak,dueCards,skillRow,chart,lessonCard,allLessons,bindLessons,startStep,printView,gPic,kbHtml,bindKb,checkWriting,sendReview,keep,dxCard,dxHome,render,renderItem,renderChoice:choice,speakCard:startSpeakCard,strands:STRANDS,steps:STEPS,db:()=>DB,run:()=>RUN,setRun:r=>RUN=r,setAudio:a=>{if(curAudio)curAudio.pause();curAudio=a},getAudio:()=>curAudio,auto:t=>{if(RUN?.i>0)setTimeout(()=>speak(t),250)},builtin:k=>BUILTIN_AUDIO[k],naskhHas:c=>Naskh.has(c),naskhPlay:(c,ch)=>matchMedia('(prefers-reduced-motion:reduce)').matches?Naskh.still(c,ch):Naskh.play(c,ch,1),offline:urls=>swSend({type:'keep',urls})});
-if(typeof AqraReview==='function')RV=AqraReview({S,$,$$,esc,plain,go,save,keep,toast,modal,copy,speak,sayBtn,gPic,fmtDate,akey,render,db:()=>DB,run:()=>RUN,clip:k=>DB.audio[k]?'تسجيل المعلم':BUILTIN_AUDIO[k]||DL?.slice(k)||'',daily:()=>DL,stu,lessonById});
+if(typeof AqraDaily==='function'&&typeof DAILY!=='undefined'&&typeof FLU_BANK!=='undefined')DL=AqraDaily({S,$,$$,esc,words,sayBtn,shuffle,plain,now,stu,go,addLog,save,toast,akey,DAY,dkey,fmtDate,newRun,record,advance,nextBtn,bindNext,celebrate,stopAudio,speak,sndState,streak,dueCards,skillRow,chart,lessonCard,allLessons,bindLessons,startStep,printView,gPic,kbHtml,bindKb,checkWriting,sendReview,keep,dxCard,dxHome,render,renderItem,renderChoice:choice,speakCard:startSpeakCard,strands:STRANDS,steps:STEPS,db:()=>DB,run:()=>RUN,setRun:r=>RUN=r,setAudio:a=>{if(curAudio)curAudio.pause();curAudio=a},getAudio:()=>curAudio,auto:t=>{if(RUN?.i>0)setTimeout(()=>speak(t),250)},builtin:builtinOf,naskhHas:c=>Naskh.has(c),naskhPlay:(c,ch)=>matchMedia('(prefers-reduced-motion:reduce)').matches?Naskh.still(c,ch):Naskh.play(c,ch,1),offline:urls=>swSend({type:'keep',urls})});
+if(typeof AqraReview==='function')RV=AqraReview({S,$,$$,esc,plain,go,save,keep,toast,modal,copy,speak,sayBtn,gPic,fmtDate,akey,render,db:()=>DB,run:()=>RUN,clip:k=>DB.audio[k]?'تسجيل المعلم':builtinOf(k)||DL?.slice(k)||'',daily:()=>DL,stu,lessonById});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 render();
