@@ -1677,7 +1677,8 @@ $('#tools').addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.d
 
 /* ================= الصوت ================= */
 let voices=[];const loadV=()=>{try{voices=speechSynthesis.getVoices()}catch(e){}};loadV();try{speechSynthesis.onvoiceschanged=loadV}catch(e){}
-const akey=t=>String(t).replace(/[«»"،,.؟?!:]/g,'').trim();
+/* مقطع من تسجيل نص («§رقم:من-إلى») يبقى كما هو: حذف النقطتين منه يعطّل الزر */
+const akey=t=>String(t)[0]==='§'?String(t):String(t).replace(/[«»"،,.؟?!:]/g,'').trim();
 let curAudio=null,readStop=false;
 function stopAudio(){readStop=true;try{speechSynthesis.cancel()}catch(e){}if(curAudio){curAudio.pause();curAudio=null}}
 if(typeof LESSON_AUDIO!=='undefined')for(const k in LESSON_AUDIO)BUILTIN_AUDIO[k]=BUILTIN_AUDIO[k]||LESSON_AUDIO[k];
@@ -3128,7 +3129,7 @@ const BX=typeof AqraBasics==='function'?AqraBasics({S,$,$$,esc,words,sayBtn,shuf
 /* الواجهة اليومية ووضع المراجعة: daily.js وreview.js */
 const bindLessons=()=>{$$('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(b.dataset.lesson,b.dataset.ph));$$('[data-mm]').forEach(b=>b.onclick=()=>go('mmap',{arg:b.dataset.mm,mapShown:0}));$$('[data-wd]').forEach(b=>b.onclick=()=>go('words',{arg:b.dataset.wd}))};
 const swSend=m=>{try{navigator.serviceWorker?.ready.then(r=>r.active&&r.active.postMessage(m))}catch(e){}};
-if(typeof AqraDaily==='function'&&typeof DAILY!=='undefined'&&typeof FLU_BANK!=='undefined')DL=AqraDaily({S,$,$$,esc,words,sayBtn,shuffle,plain,now,stu,go,addLog,save,toast,akey,DAY,dkey,fmtDate,newRun,record,advance,nextBtn,bindNext,celebrate,stopAudio,speak,sndState,streak,dueCards,skillRow,chart,lessonCard,allLessons,bindLessons,startStep,printView,gPic,kbHtml,bindKb,checkWriting,sendReview,keep,dxCard,dxHome,render,renderItem,renderChoice:choice,speakCard:startSpeakCard,strands:STRANDS,steps:STEPS,db:()=>DB,run:()=>RUN,setRun:r=>RUN=r,setAudio:a=>{if(curAudio)curAudio.pause();curAudio=a},auto:t=>{if(RUN?.i>0)setTimeout(()=>speak(t),250)},builtin:k=>BUILTIN_AUDIO[k],naskhHas:c=>Naskh.has(c),naskhPlay:(c,ch)=>matchMedia('(prefers-reduced-motion:reduce)').matches?Naskh.still(c,ch):Naskh.play(c,ch,1),offline:urls=>swSend({type:'keep',urls})});
+if(typeof AqraDaily==='function'&&typeof DAILY!=='undefined'&&typeof FLU_BANK!=='undefined')DL=AqraDaily({S,$,$$,esc,words,sayBtn,shuffle,plain,now,stu,go,addLog,save,toast,akey,DAY,dkey,fmtDate,newRun,record,advance,nextBtn,bindNext,celebrate,stopAudio,speak,sndState,streak,dueCards,skillRow,chart,lessonCard,allLessons,bindLessons,startStep,printView,gPic,kbHtml,bindKb,checkWriting,sendReview,keep,dxCard,dxHome,render,renderItem,renderChoice:choice,speakCard:startSpeakCard,strands:STRANDS,steps:STEPS,db:()=>DB,run:()=>RUN,setRun:r=>RUN=r,setAudio:a=>{if(curAudio)curAudio.pause();curAudio=a},getAudio:()=>curAudio,auto:t=>{if(RUN?.i>0)setTimeout(()=>speak(t),250)},builtin:k=>BUILTIN_AUDIO[k],naskhHas:c=>Naskh.has(c),naskhPlay:(c,ch)=>matchMedia('(prefers-reduced-motion:reduce)').matches?Naskh.still(c,ch):Naskh.play(c,ch,1),offline:urls=>swSend({type:'keep',urls})});
 if(typeof AqraReview==='function')RV=AqraReview({S,$,$$,esc,plain,go,save,keep,toast,modal,copy,speak,sayBtn,gPic,fmtDate,akey,render,db:()=>DB,run:()=>RUN,clip:k=>DB.audio[k]?'تسجيل المعلم':BUILTIN_AUDIO[k]||DL?.slice(k)||'',daily:()=>DL,stu,lessonById});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 

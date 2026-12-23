@@ -43,7 +43,7 @@ function AqraDaily(P){
    const x=new Audio(`media/bank/bk${i}.mp3`);x.preload='auto';x.playbackRate=slow?.8:1;P.setAudio(x);
    const end=()=>{clearInterval(tm);els&&els.forEach(w=>w.classList.remove('on'));res()};let tm=0;
    x.onerror=()=>{end();toast('الصوت غير متاح الآن. تأكد من الإنترنت.')};x.onended=end;
-   const run=()=>{x.currentTime=s;x.play().then(()=>P.sndState('ok')).catch(()=>end());
+   const run=()=>{if(id!==tick||P.getAudio()!==x)return res();x.currentTime=s;x.play().then(()=>P.sndState('ok')).catch(()=>end());
     let started=false;tm=setInterval(()=>{if(!x.paused)started=true;const t=x.currentTime;
      if(els){let k=-1;for(let j=a;j<=b;j++)if(T[2*j]/100<=t+.03)k=j-a;els.forEach((w,j)=>w.classList.toggle('on',j===k&&!x.paused))}
      if(id!==tick||t>=e){x.pause();end()}else if(started&&x.paused)end()},40)};
