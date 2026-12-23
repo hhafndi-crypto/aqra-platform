@@ -87,7 +87,7 @@ function AqraDaily(P){
  }
  const asQ=(q,tag)=>({type:'choice',q:q.q,opts:q.opts,a:q.a,tag:q.tag||tag});
  const ref=(q,bk)=>Object.assign(q,{ref:'bk'+bk});
- const earQ=([s,o])=>({type:'choice',q:'اسْتَمِعْ. أَيُّ صَوْتٍ تَسْمَعُ؟',say:s,opts:o,a:o.indexOf(s),tag:'أصوات الحروف',why:`هَذَا صَوْتُ «${s}».`});
+ const earQ=([s,o])=>({type:'choice',q:plain(s).length>2?'اسْتَمِعْ. أَيُّ كَلِمَةٍ تَسْمَعُ؟':'اسْتَمِعْ. أَيُّ صَوْتٍ تَسْمَعُ؟',say:s,opts:o,a:o.indexOf(s),tag:'أصوات الحروف',why:plain(s).length>2?`سَمِعْنَا: «${s}».`:`هَذَا صَوْتُ «${s}».`});
  function passOf(lv,n){const o={};srcDays(lv,dayOf(lv,n)).forEach(x=>o['bk'+x.bk]={title:bkOf(x.bk).title,body:bkOf(x.bk).paras.join(' ')});return o}
  /* الدرس كله. الخطوة التي تعثر فيها أمس يعود منها بند في أولها */
  function build(s,lv,n,from){
