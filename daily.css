@@ -58,3 +58,5 @@ body.rvon{padding-top:var(--rvh,58px)}
  #dnav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--line);padding:0}#dnav button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;font-size:16px;border-top:0;border-bottom:4px solid transparent}#dnav button[aria-current=page]{border-bottom-color:var(--pri)}body.hasnav{padding-bottom:0}body.hasnav #toast{bottom:16px!important}}
 @media(max-width:600px){.bar{flex-wrap:nowrap}.bar:has(.chipbtn:nth-child(4)){flex-wrap:wrap}.brand{white-space:nowrap}}
 @media print{#dnav,#rvbar,#rvpop{display:none!important}body.hasnav,body.rvon{padding:0!important}}
+
+.dhero .dalt{background:transparent;color:#fff;min-height:48px;font-size:17px}

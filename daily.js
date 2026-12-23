@@ -131,7 +131,7 @@ function AqraDaily(P){
  }
  const nextB=l=>P.nextBtn(l),next=()=>P.bindNext();
  const ITEMS={
-  dword(box,it){const w=it.word;box.innerHTML=`<div class="dword">${wpic(w,'l')}<div class="dbigw">${words(w.w)}</div><p class="rd dmean">${words(w.mean)}</p>${sayBtn(w.say)}</div>`+nextB();next();P.auto(w.say)},
+  dword(box,it){const w=it.word;box.innerHTML=`<div class="dword">${wpic(w,'l')}<div class="dbigw">${words(w.w)}</div><p class="rd dmean">${words(w.mean)}</p><div class="row" style="justify-content:center">${sayBtn(w.say,'الكلمة')}${sayBtn(w.mean,'المعنى')}</div></div>`+nextB();next();P.auto(w.say)},
   dpic(box,it,stage){const w=it.word,o=shuffle(it.opts);let done=false;
    box.innerHTML=`<p class="rd dq">${words(it.heard?'اسْتَمِعْ، ثُمَّ اخْتَرِ الصُّورَةَ.':'اقْرَأِ الْكَلِمَةَ، ثُمَّ اخْتَرْ صُورَتَهَا.')}</p>${it.heard?`<div class="row" style="justify-content:center">${sayBtn(w.say)}</div>`:`<div class="dbigw">${esc(w.w)}</div>`}
     <div class="dpics">${o.map((x,i)=>`<button data-o="${i}" aria-label="الصورة ${ar(i+1)}">${wpic(x,'m')}</button>`).join('')}</div><div id="fb"></div>`;if(it.heard)P.auto(w.say);
@@ -220,6 +220,8 @@ function AqraDaily(P){
   if(to==='home'&&d.from&&!TABV.includes(from)&&from!=='dsec'&&from!=='dfin'){const f=d.from;d.from=null;return f}
   if((TABV.includes(from)||from==='dsec')&&!TABV.includes(to)&&to!=='dsec')d.from=from;
   return to}
+ /* الدرس من الاثنين إلى الجمعة. السبت والأحد عطلة، وفيهما مراجعة قصيرة لمن أراد */
+ const wd=()=>new Date(now()).getDay(),weekend=()=>[0,6].includes(wd()),nextDay=()=>[5,6].includes(wd())?'يوم الاثنين':'غدًا';
  const me=()=>{const s=stu(S.uid);init(s);return s};
  function feedback(s){const fb=DB().reviews.filter(r=>r.sid===s.id&&(r.status==='done'||r.ai)&&!r.seen);if(!fb.length)return '';
   return `<section class="dnote"><h2>من معلمك</h2>${fb.map(r=>`<p><b>${esc(r.title||'عملك')}:</b> ${esc(r.comment||'قيّم معلمك عملك.')}</p>${r.ai?`<p class="rd" style="font-size:20px">${esc(r.ai.corrected)}</p>${r.ai.simple?`<p><b>بكلمات أبسط:</b> <span class="rd" style="font-size:20px">${esc(r.ai.simple)}</span></p>`:''}${(r.ai.ideas||[]).length?`<p><b>أفكار تضيفها:</b> ${r.ai.ideas.map(esc).join(' · ')}</p>`:''}`:''}`).join('')}<button class="btn sm" id="seen">فهمت</button></section>`}
@@ -229,20 +231,20 @@ function AqraDaily(P){
  function vToday(){
   const s=me(),d=s.d,done=doneToday(s)&&!!d.last,fin=over(s);
   const lv=done?d.last.lv:d.lv,n=done?d.last.day:Math.min(d.day,DAILY[lv].days.length),x=dayOf(lv,n),pic=x.rev?dayOf(lv,x.rev[0]+1).bk:x.bk,cur=done||fin?ORD.length:d.i;
-  const more=!done&&fin&&d.lv<DAILY.length-1;
+  const more=!done&&fin&&d.lv<DAILY.length-1,rest=weekend()&&!done&&!fin&&!!d.last&&!d.i;
   $('#app').innerHTML=`<h1 class="dh">أهلًا يا ${esc(s.name)}</h1>${feedback(s)}${week(s,done||fin)}
    <div class="dtoday"><section class="dhero">${bankImgTag(pic,'dhi')}<div><span>${x.rev?'مراجعة الأسبوع':'الدرس '+ar(n)} · نحو ${ar(MINS)} دقيقة</span><h2 class="rd">${esc(titleOf(lv,n))}</h2>
-   ${fin&&!done?`<b>أنهيت دروس هذا المستوى كلها. أحسنت!</b>${more?'<button class="btn dgo" id="dup">ابدأ المستوى التالي</button>':'<button class="btn dgo" id="dmore">تدرّب في الأقسام</button>'}`:done?`<b>أنهيت درس اليوم. نراك غدًا.</b><button class="btn dgo" id="dmore">أريد أن أتدرب أكثر</button>`:`<button class="btn dgo" id="dstart">${d.i?'أكمل درس اليوم':'ابدأ درس اليوم'}</button>`}</div></section>
+   ${fin&&!done?`<b>أنهيت دروس هذا المستوى كلها. أحسنت!</b>${more?'<button class="btn dgo" id="dup">ابدأ المستوى التالي</button>':'<button class="btn dgo" id="dmore">تدرّب في الأقسام</button>'}`:done?`<b>أنهيت درس اليوم. نراك ${nextDay()}.</b><button class="btn dgo" id="dmore">أريد أن أتدرب أكثر</button>`:rest?`<b>اليوم عطلة. راجع قليلًا إن أحببت.</b><button class="btn dgo" id="drest">مراجعة قصيرة</button><button class="btn dgo dalt" id="dstart">ابدأ هذا الدرس الآن</button>`:`<button class="btn dgo" id="dstart">${d.i?'أكمل درس اليوم':'ابدأ درس اليوم'}</button>`}</div></section>
    <ol class="dsteps">${ORD.map((k,i)=>`<li class="${i<cur?'done':''}" style="--c:${SK[k][1]}"><span class="dicn">${ic(i<cur?'ok':k)}</span><b>${SK[k][0]}</b><small>${ar(SK[k][2])} د</small></li>`).join('')}</ol></div>
    <button class="btn dwide" id="dsch">${ic('school')}<span>دروس المدرسة<small>دروس الصف: قبل الحصة وبعدها</small></span></button>`;
-  $('#dstart')?.addEventListener('click',()=>start(s,d.lv,d.day));$('#dmore')?.addEventListener('click',()=>go('dsecs'));$('#dup')?.addEventListener('click',()=>{d.lv++;d.day=1;d.i=0;d.miss=[];d.done=null;save();go('home')});$('#dsch').onclick=()=>go('dschool');bindFeedback(s);
+  $('#drest')?.addEventListener('click',()=>restRun(s));$('#dstart')?.addEventListener('click',()=>start(s,d.lv,d.day));$('#dmore')?.addEventListener('click',()=>go('dsecs'));$('#dup')?.addEventListener('click',()=>{d.lv++;d.day=1;d.i=0;d.miss=[];d.done=null;save();go('home')});$('#dsch').onclick=()=>go('dschool');bindFeedback(s);
   P.offline(assets(s));
  }
  function vPath(){
-  const s=me(),d=s.d,L=lev(s).days,done=doneToday(s),X=[0,46,64,26,-34];let h=`<h1 class="dh">طريقي</h1><p>كل يوم درس واحد. الدرس التالي يفتح في اليوم التالي بعد أن تنهي درس اليوم.</p>`;
+  const s=me(),d=s.d,L=lev(s).days,done=doneToday(s),X=[0,46,64,26,-34];let h=`<h1 class="dh">طريقي</h1><p>درس واحد كل يوم من الاثنين إلى الجمعة. السبت والأحد عطلة.</p>`;
   for(let w=0;w*5<L.length;w++){h+=`<h2 class="dwk">الأسبوع ${ar(w+1)}</h2><div class="dpath">`;
    for(let i=0;i<5&&w*5+i<L.length;i++){const n=w*5+i+1,x=L[n-1],st=n<d.day?'ok':n===d.day?(done?'soon':'now'):'lock',img=x.rev?null:bkImg(x.bk);
-    h+=`<button class="dnd ${st}" style="--x:${X[i]*(w%2?-1:1)}px" data-n="${n}" ${st==='lock'||st==='soon'?'disabled':''} aria-label="الدرس ${ar(n)}: ${esc(plain(titleOf(d.lv,n)))}">${st==='now'?'<span class="dtag">اليوم</span>':st==='soon'?'<span class="dtag s">غدًا</span>':''}<i ${img?`style="background-image:url('${img}')"`:''}>${x.rev?ic('star'):''}</i><span>${x.rev?'مراجعة الأسبوع':esc(plain(titleOf(d.lv,n)))}</span></button>`}
+    h+=`<button class="dnd ${st}" style="--x:${X[i]*(w%2?-1:1)}px" data-n="${n}" ${st==='lock'||st==='soon'?'disabled':''} aria-label="الدرس ${ar(n)}: ${esc(plain(titleOf(d.lv,n)))}">${st==='now'?'<span class="dtag">اليوم</span>':st==='soon'?`<span class="dtag s">${nextDay()}</span>`:''}<i ${img?`style="background-image:url('${img}')"`:''}>${x.rev?ic('star'):''}</i><span>${x.rev?'مراجعة الأسبوع':esc(plain(titleOf(d.lv,n)))}</span></button>`}
    h+='</div>'}
   $('#app').innerHTML=h;$$('.dnd').forEach(b=>b.onclick=()=>{const n=+b.dataset.n;if(n===d.day)return start(s,d.lv,n);again(s,n)});
   setTimeout(()=>$('.dnd.now,.dnd.soon')?.scrollIntoView({block:'center'}),0);
@@ -286,6 +288,11 @@ function AqraDaily(P){
  /* تدريبات قصيرة من الأقسام */
  const small=(kind,title,s0,screens)=>P.newRun({kind,title,screens:screens.map(it=>({it,stage:'p'})),end:()=>{const s=stu(S.uid),c=R().score.p||{s:0,m:0};addLog(s,{kind,id:kind,title:plain(title),s:s0,res:'done',sc:c.s,mx:c.m,tags:R().tags,mins:4});go('home')}});
  const ready=()=>Object.keys(typeof BANK_Q==='undefined'?{}:BANK_Q).map(Number).filter(i=>BANK_Q[i].listen&&BANK_Q[i].listen.length);
+ /* مراجعة العطلة: مما أنهاه الطالب في آخر أربعة دروس */
+ function restRun(s){const lv=s.d.lv,N=Object.keys(s.d.hist).filter(k=>+k.split('.')[0]===lv).map(k=>+k.split('.')[1]).filter(n=>dayOf(lv,n)&&!dayOf(lv,n).rev).sort((a,b)=>b-a).slice(0,4);if(!N.length)return go('dsecs');
+  const W=N.flatMap(n=>allWords(lv,dayOf(lv,n)));small('rest','مراجعة قصيرة','vocab',[...shuffle(W).slice(0,4).map(w=>picQ(w,W)),...shuffle(N).slice(0,2).flatMap(n=>shuffle(items(lv,n,'listen')).slice(0,1)),...shuffle(N).slice(0,2).flatMap(n=>shuffle(items(lv,n,'dict')).slice(0,1))])}
+ /* أسئلة الفهم بعد نص من مكتبة الطلاقة */
+ function bankRun(i){const Q=qOf(i);if(Q)P.newRun({kind:'bankq',title:bkOf(i).title,pass:{['bk'+i]:{title:bkOf(i).title,body:bkOf(i).paras.join(' ')}},screens:Q.read.map(q=>({it:ref(asQ(q,'فهم'),i),stage:'p'})),end:()=>{const s=stu(S.uid),c=R().score.p||{s:0,m:0};addLog(s,{kind:'bankq',id:'bankq'+i,title:'أسئلة: '+plain(bkOf(i).title),s:'comp',res:'done',sc:c.s,mx:c.m,tags:R().tags,mins:4});go('fbank',{arg:i})}})}
  function earRun(s){const lv=s.d.lv,R1=ready().filter(i=>{const l=bkOf(i).lang+(bkOf(i).think-1)*2;return lv===0?bkOf(i).think===1&&bkOf(i).lang<=4:lv===1?bkOf(i).think<=2:l>=3}),pool=R1.length?R1:ready();if(!pool.length)return toast('الأسئلة غير متاحة الآن.');
   const seen=D().ear||(D().ear=[]),i=shuffle(pool.filter(x=>!seen.includes(x)).length?pool.filter(x=>!seen.includes(x)):pool)[0];seen.push(i);const Q=BANK_Q[i],c=clipOf(i,Q.clip[0],Q.clip[1]);small('ear',bkOf(i).title,'listen',Q.listen.map(q=>({type:'dlisten',clip:c,q:asQ(q,'استماع')})))}
  function dictRun(s){const w=[...new Set(DAILY.flatMap((L,i)=>i<=s.d.lv?L.days.flatMap(d=>(d.dict||[]).filter(x=>x[0]!=='~')):[]))];small('dictrun','استمع واكتب','dict',shuffle(w).slice(0,5).map(x=>dictItem({},x)))}
@@ -322,7 +329,7 @@ function AqraDaily(P){
    ...(failK==='A'?[]:[{it:{type:'dwrite',q:easy?'اكْتُبْ جُمْلَةً عَنْ نَفْسِكَ.':'اكْتُبْ عَنْ يَوْمِكَ فِي الْمَدْرَسَةِ.',start:easy?'أنا':'في المدرسة',min:easy?2:8},stage:'PW'}]),{it:{type:'drec',q:'عَرِّفْ بِنَفْسِكَ: مَا اسْمُكَ؟ وَمَاذَا تُحِبُّ؟',secs:30},stage:'PS'}]}
  function placeDone(s,sc){const e=sc.PL||{s:0,m:0},d=sc.PD||{s:0,m:0},easy=s.lv.read<=2;const set=(k,v)=>{s.lv[k]=s.start[k]=v;s.est=s.est.filter(x=>x!==k)};
   if(e.m)set('listen',easy?[1,1,2,3][Math.min(3,e.s)]:[2,3,4,5][Math.min(3,e.s)]);if(d.m)set('dict',easy?[1,1,2,2][Math.min(3,d.s)]:[2,3,3,4,5][Math.min(4,d.s)]);
-  s.d=null;init(s);save();return `، الاستماع: ${e.s} من ${e.m}، الإملاء: ${d.s} من ${d.m}`}
+  s.d=null;init(s);save();return ` الاستماع: ${e.s} من ${e.m}. الإملاء: ${d.s} من ${d.m}.`}
  const placeEnd=s=>({type:'info',title:'خُطَّتُكَ جَاهِزَةٌ',body:`سَتَبْدَأُ مِنْ مُسْتَوَى: <b>${lev(s).n}</b>.<br>لَكَ دَرْسٌ وَاحِدٌ كُلَّ يَوْمٍ، وَيَأْخُذُ نَحْوَ ${ar(MINS)} دَقِيقَةً.`});
  /* تقييم المعلم لعيّنة اختبار البداية يحدد مستوى الكتابة أو التحدث */
  function rated(r,s,pc){if(!r.place)return;const k=r.kind==='rec'?'speak':'write';s.lv[k]=pc>=90?5:pc>=70?4:pc>=50?3:pc>=35?2:1;if(s.start)s.start[k]=s.lv[k];s.est=s.est.filter(x=>x!==k)}
@@ -340,14 +347,16 @@ function AqraDaily(P){
   $$('[data-as]').forEach(b=>b.onclick=()=>{S.D={};go(stu(b.dataset.as).place?'home':'place',{role:'student',uid:b.dataset.as,asT:true})});
  }
 
+ const HINTS=['اسْتَمِعْ، ثُمَّ اكْتُبْ مَا سَمِعْتَ.','رَتِّبِ الْأَصْوَاتَ لِتَقْرَأَ الْكَلِمَةَ.','اسْتَمِعْ. أَيُّ صَوْتٍ تَسْمَعُ؟','اسْتَمِعْ. أَيُّ كَلِمَةٍ تَسْمَعُ؟','اسْتَمِعْ، ثُمَّ اخْتَرِ الصُّورَةَ.','اقْرَأِ الْكَلِمَةَ، ثُمَّ اخْتَرْ صُورَتَهَا.'];
  /* ---------- ما يلزم لدرس اليوم والدرس التالي دون إنترنت ---------- */
  function assets(s){const out=new Set(),d=s.d;for(const n of [doneToday(s)&&d.last?null:d.day,d.day+(doneToday(s)?0:1)]){if(!n||n>lev(s).days.length)continue;const x=dayOf(d.lv,n);
    srcDays(d.lv,x).forEach(y=>{out.add(`media/bank/bk${y.bk}.mp3`);out.add(bkImg(y.bk));y.w.map(w=>wordOf(y,w)).forEach(w=>{if(w.pic!=='bk')w.pic.split(',').forEach(p=>out.add(`media/gloss/${p}.jpg`))});
     [...(y.ear||[]).map(e=>e[0]),...(y.mk||[]).map(e=>e[0]),...y.dict,...y.w.map(w=>w[0].replace('=',''))].forEach(t=>{const c=P.builtin(akey(t));if(c)out.add(c)})});
+   [...(x.write||[]),x.speak,...(x.rd||[]).flat(),...srcDays(d.lv,x).flatMap(y=>y.w.map(w=>w[1]))].forEach(t=>{const c=P.builtin(akey(t));if(c)out.add(c)});
    const T=[...(x.write||[]),x.speak,...(x.rd||[]).flat()].join(' ');cut(T).forEach(w=>{const c=P.builtin(akey(w));if(c)out.add(c)})}
-  return [...out]}
+  HINTS.forEach(t=>{const c=P.builtin(akey(t));if(c)out.add(c)});return [...out]}
 
- return {items:ITEMS,nav,route,slice,playSlice,rated,placeScreens,placeDone,placeEnd,tDaily,termOf,TERM,run:vRunDaily,init,clipOf,bkImg,qOf,
+ return {items:ITEMS,bankRun,nav,route,slice,playSlice,rated,placeScreens,placeDone,placeEnd,tDaily,termOf,TERM,run:vRunDaily,init,clipOf,bkImg,qOf,
   views:{home:vToday,dpath:vPath,dschool:vSchool,dsecs:vSecs,dsec:vSec,dme:vMe,dfin:vFin,dmine:vMine,dgloss:vGloss},
   sample:()=>DAILY.flatMap((L,l)=>L.days.flatMap((d,n)=>d.rev?[]:d.w.map(w=>Object.assign({at:`${L.s}، الدرس ${ar(n+1)}`},wordOf(d,w)))))};
 }
