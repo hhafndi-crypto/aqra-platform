@@ -141,10 +141,10 @@ function AqraBasics(P){
    ${L.table?`<table class="bx-tab">${L.table.map((r,i)=>`<tr>${r.map(x=>i?`<td class="rd">${cell(x)}</td>`:`<th class="rd">${esc(x)}</th>`).join('')}</tr>`).join('')}</table>`:''}
    ${L.ws?`<div class="bx-row">${L.ws.map(([w,p])=>`<div class="bx-t"><i>${p}</i><span class="rd">${words(w)}</span></div>`).join('')}</div>`:''}
    ${L.ex?L.ex.map(x=>`<p class="rd bx-ex">${words(x)} ${say(x)}</p>`).join(''):''}
-   ${L.letters?`<p class="rd" style="font-size:20px">الْمَسِ الْحَرْفَ، وَاسْتَمِعْ إِلَى كَلِمَةٍ فِيهَا هَذَا الْحَرْفُ.</p><div id="bxw" class="rd bx-word" aria-live="polite"></div><div class="bx-let">${Object.keys(LET).map(l=>`<button class="opt rd" data-l="${l}">${l}</button>`).join('')}</div>`:''}
+   ${L.letters?`<p class="rd" style="font-size:20px">الْمَسِ الْحَرْفَ، وَاسْتَمِعْ إِلَى الْحَرْفِ، ثُمَّ إِلَى كَلِمَةٍ فِيهَا هَذَا الْحَرْفُ.</p><div id="bxw" class="rd bx-word" aria-live="polite"></div><div class="bx-let">${Object.keys(LET).map(l=>`<button class="opt rd" data-l="${l}">${l}</button>`).join('')}</div>`:''}
    ${L.note?`<p class="rd" style="font-size:22px">${words(L.note)}</p>`:''}
    ${c.test?`<p class="rd" style="font-size:22px">أَجِبْ عَنِ الْأَسْئِلَةِ. تَرَى نَتِيجَتَكَ فِي النِّهَايَةِ.</p>`:''}`+P.nextBtn('أَبْدَأُ');
-   $$('[data-l]').forEach(b=>b.onclick=()=>{const [w,p]=LET[b.dataset.l];$$('[data-l]').forEach(x=>x.classList.toggle('sel',x===b));$('#bxw').textContent=p+' '+w;P.speak(w)});
+   $$('[data-l]').forEach(b=>b.onclick=()=>{const [w,p]=LET[b.dataset.l];$$('[data-l]').forEach(x=>x.classList.toggle('sel',x===b));$('#bxw').textContent=p+' '+w;P.speak(b.dataset.l).then(()=>{if(b.isConnected&&b.classList.contains('sel'))P.speak(w)})});
    P.bindNext();
   },
   /* لمس حرف أو كلمة في مكانها */
