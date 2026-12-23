@@ -29,12 +29,14 @@ function AqraDaily(P){
 
  /* كلمات النصوص المسجّلة تصلح صوتًا لأي كلمة مثلها في المنصة، فلا يلزم صوت آلي.
     نقارن بعد توحيد طريقة التشكيل (الفتحة قبل الألف وما أشبهها) */
- const norm=w=>String(w).replace(/[^\u0621-\u0652\u0670]/g,'').replace(/\u064E(?=ا)|\u064F(?=و(?![\u064B-\u0652]))|\u0650(?=ي(?![\u064B-\u0652]))/g,'').replace(/ا[\u064E\u064F\u0650\u0652]/g,'ا').replace(/ل\u0652/g,'ل').replace(/\u064Eى/g,'ى').replace(/ًا/g,'اً');
+ const norm=w=>String(w).replace(/[^\u0621-\u0652\u0670]/g,'').replace(/([\u064B-\u0650])\u0651/g,'\u0651$1').replace(/\u064E(?=ا)|\u064F(?=و(?![\u064B-\u0652]))|\u0650(?=ي(?![\u064B-\u0652]))/g,'').replace(/ا[\u064E\u064F\u0650\u0652]/g,'ا').replace(/ل\u0652/g,'ل').replace(/\u064Eى/g,'ى').replace(/ًا/g,'اً');
  let IX=null;
  function index(){if(IX)return IX;IX=new Map();if(typeof BANK_T==='undefined'||typeof FLU_BANK==='undefined')return IX;
   FLU_BANK.forEach((b,i)=>{const T=BANK_T[i];T&&bkWords(i).forEach((w,j)=>{const k=norm(w);if(k&&!IX.has(k)&&T[2*j+1]-T[2*j]>=20)IX.set(k,`§${i}:${j}-${j}`)})});return IX}
  /* المقطع: «§رقم النص:من-إلى» بأرقام الكلمات */
  function slice(t){t=String(t).trim();if(t[0]==='§')return t;return /\s/.test(t)?null:index().get(norm(t))||null}
+ /* نص المقطع إذا كان كلمة أو عبارة لا تزيد على max كلمات */
+ const refText=(ref,max)=>{const m=/^§(\d+):(\d+)-(\d+)$/.exec(ref);return m&&m[3]-m[2]<max?bkWords(+m[1]).slice(+m[2],+m[3]+1).join(' '):''};
  let tick=0;
  function playSlice(ref,slow,els){
   const m=/^§(\d+):(\d+)-(\d+)$/.exec(ref);if(!m)return Promise.resolve();
@@ -347,16 +349,17 @@ function AqraDaily(P){
   $$('[data-as]').forEach(b=>b.onclick=()=>{S.D={};go(stu(b.dataset.as).place?'home':'place',{role:'student',uid:b.dataset.as,asT:true})});
  }
 
- const HINTS=['اسْتَمِعْ، ثُمَّ اكْتُبْ مَا سَمِعْتَ.','رَتِّبِ الْأَصْوَاتَ لِتَقْرَأَ الْكَلِمَةَ.','اسْتَمِعْ. أَيُّ صَوْتٍ تَسْمَعُ؟','اسْتَمِعْ. أَيُّ كَلِمَةٍ تَسْمَعُ؟','اسْتَمِعْ، ثُمَّ اخْتَرِ الصُّورَةَ.','اقْرَأِ الْكَلِمَةَ، ثُمَّ اخْتَرْ صُورَتَهَا.'];
+ const HINTS=['اكْتُبْ فَوْقَ الْكَلِمَةِ، وَضَعِ النُّقَطَ فِي الْآخِرِ.','اسْتَمِعْ، ثُمَّ اكْتُبْ مَا سَمِعْتَ.','رَتِّبِ الْأَصْوَاتَ لِتَقْرَأَ الْكَلِمَةَ.','اسْتَمِعْ. أَيُّ صَوْتٍ تَسْمَعُ؟','اسْتَمِعْ. أَيُّ كَلِمَةٍ تَسْمَعُ؟','اسْتَمِعْ، ثُمَّ اخْتَرِ الصُّورَةَ.','اقْرَأِ الْكَلِمَةَ، ثُمَّ اخْتَرْ صُورَتَهَا.'];
  /* ---------- ما يلزم لدرس اليوم والدرس التالي دون إنترنت ---------- */
  function assets(s){const out=new Set(),d=s.d;for(const n of [doneToday(s)&&d.last?null:d.day,d.day+(doneToday(s)?0:1)]){if(!n||n>lev(s).days.length)continue;const x=dayOf(d.lv,n);
    srcDays(d.lv,x).forEach(y=>{out.add(`media/bank/bk${y.bk}.mp3`);out.add(bkImg(y.bk));y.w.map(w=>wordOf(y,w)).forEach(w=>{if(w.pic!=='bk')w.pic.split(',').forEach(p=>out.add(`media/gloss/${p}.jpg`))});
-    [...(y.ear||[]).map(e=>e[0]),...(y.mk||[]).map(e=>e[0]),...y.dict,...y.w.map(w=>w[0].replace('=',''))].forEach(t=>{const c=P.builtin(akey(t));if(c)out.add(c)})});
+    [...(y.ear||[]).map(e=>e[0]),...(y.mk||[]).map(e=>e[0]),...y.dict.map(t=>dictItem(y,t).say),...y.w.map(w=>wordOf(y,w).say),...bkWords(y.bk)].forEach(t=>{const c=P.builtin(akey(t));if(c)out.add(c)})});
    [...(x.write||[]),x.speak,...(x.rd||[]).flat(),...srcDays(d.lv,x).flatMap(y=>y.w.map(w=>w[1]))].forEach(t=>{const c=P.builtin(akey(t));if(c)out.add(c)});
-   const T=[...(x.write||[]),x.speak,...(x.rd||[]).flat()].join(' ');cut(T).forEach(w=>{const c=P.builtin(akey(w));if(c)out.add(c)})}
+   const say=v=>typeof v==='string'?[v]:Array.isArray(v)?v.flatMap(say):v&&typeof v==='object'?say([v.q,v.opts,v.show,v.why]):[];
+   const T=[...(x.write||[]),x.speak,...(x.rd||[]).flat(),...srcDays(d.lv,x).flatMap(y=>[...y.w.map(w=>w[1]),...say(Object.values(qOf(y.bk)||{}))]),...HINTS].join(' ');cut(T).forEach(w=>{const c=P.builtin(akey(w));if(c)out.add(c)})}
   HINTS.forEach(t=>{const c=P.builtin(akey(t));if(c)out.add(c)});return [...out]}
 
- return {items:ITEMS,bankRun,nav,route,slice,playSlice,rated,placeScreens,placeDone,placeEnd,tDaily,termOf,TERM,run:vRunDaily,init,clipOf,bkImg,qOf,
+ return {items:ITEMS,bankRun,nav,route,norm,refText,slice,playSlice,rated,placeScreens,placeDone,placeEnd,tDaily,termOf,TERM,run:vRunDaily,init,clipOf,bkImg,qOf,
   views:{home:vToday,dpath:vPath,dschool:vSchool,dsecs:vSecs,dsec:vSec,dme:vMe,dfin:vFin,dmine:vMine,dgloss:vGloss},
   sample:()=>DAILY.flatMap((L,l)=>L.days.flatMap((d,n)=>d.rev?[]:d.w.map(w=>Object.assign({at:`${L.s}، الدرس ${ar(n+1)}`},wordOf(d,w)))))};
 }
