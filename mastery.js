@@ -32,18 +32,40 @@ function MSCore(O){
  const playable=i=>i.k!=='h'&&i.k!=='t'?true:i.clip?true:!!O.hasAudio(i.say);
  const band=s=>{const r=s.lv?.read||1;return r<=2?0:r<=4?1:r<=6?2:3};
  /* اختيار n بندًا: من كل جانب، والجديد أولًا، وما يقارب مستوى الطالب. new1: أقل عدد من بنود «الموضع الجديد» */
- function draw(s,id,n,{now=Date.now(),fresh=false,new1=0,only=null,skip=[],focus=[]}={}){
+ /* keep: كم بندًا لم يره الطالب نتركه للتقويم النهائي، فلا يستهلكه التدريب */
+ function draw(s,id,n,{now=Date.now(),fresh=false,new1=0,only=null,skip=[],focus=[],keep=0}={}){
   const U=M(s).used,b=band(s),skipS=new Set(skip.map(x=>x.id||x));
   let P=pool(id).filter(i=>playable(i)&&!skipS.has(i.id)&&(!only||only(i)));
-  const isNew=i=>!U[i.id]||now-U[i.id]>RULE.reuseDays*DAY;
+  const isNew=i=>!U[i.id]||now-U[i.id]>RULE.reuseDays*DAY;let spare=P.filter(isNew).length-keep;
   if(fresh)P=P.filter(isNew);
   const want=Math.min(3,Math.max(1,b)),score=i=>(isNew(i)?0:1e3)+Math.abs((i.lvl||1)-want)*10+rnd()*5,L=shuffle(P).map(i=>[score(i),i]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]),out=[];
   const asps=[...new Set(L.map(i=>i.asp))],order=[...focus.filter(a=>asps.includes(a)),...shuffle(asps.filter(a=>!focus.includes(a)))];
-  const take=f=>{const j=L.findIndex(f);if(j<0)return false;out.push(L.splice(j,1)[0]);return true};
+  const take=f=>{const j=L.findIndex(i=>f(i)&&(!keep||spare>0||!isNew(i)));if(j<0)return false;const i=L.splice(j,1)[0];if(isNew(i))spare--;out.push(i);return true};
   const cnt=a=>out.filter(i=>i.asp===a).length;
   for(let q=0;q<new1&&out.length<n;q++){const o=[...order].sort((x,y)=>cnt(x)-cnt(y));if(!o.some(a=>take(i=>i.n&&i.asp===a)))break}
-  while(out.length<n){const o=[...order].sort((x,y)=>cnt(x)-cnt(y));if(!o.some(a=>take(i=>i.asp===a)))break}
+  while(out.length<n){const o=[...order].sort((x,y)=>cnt(x)-cnt(y));if(!(keep&&new1&&o.some(a=>take(i=>!i.n&&i.asp===a)))&&!o.some(a=>take(i=>i.asp===a)))break}
+  /* مجموعة صغيرة استُهلكت: التدريب أولى من التوقف */
+  while(out.length<n&&L.length&&keep)out.push(L.shift());
   return out}
+ const freshCount=(s,id,now)=>{const U=M(s).used;return pool(id).filter(i=>playable(i)&&(!U[i.id]||now-U[i.id]>RULE.reuseDays*DAY)).length};
+ const itemOf=id=>{const k=BY[id.split('.')[0]];return k&&(pool(k.id).find(i=>i.id===id)||guidedOf(k).find(i=>i.id===id))||null};
+ /* بنود الجلسة بحسب القرار: b مرحلة البند (g بمساعدة، a وحده، n موضع جديد، c تقويم) */
+ function session(s,n,now=Date.now()){const k=BY[n.sk],D=(c,o)=>draw(s,n.sk,c,{now,...o});
+  if(n.act==='probe')return shuffle(n.list.flatMap(id=>draw(s,id,RULE.probe,{now,keep:6}))).map(i=>({b:'c',i}));
+  if(n.act==='verify')return D(RULE.verify,{keep:6,focus:status(s,n.sk,now).focus}).map(i=>({b:'c',i}));
+  if(n.act==='review')return D(RULE.review,{new1:1}).map(i=>({b:'c',i}));
+  if(n.act==='final')return D(RULE.final,{fresh:true,new1:2}).map(i=>({b:'c',i}));
+  const own=n.alt?[]:guidedOf(k).filter(playable),g=own.length?own:D(3,{keep:9,only:i=>!i.n}),f=status(s,n.sk,now).focus;
+  const a=D(RULE.lesson-1,{keep:6,new1:2,skip:g,focus:f});
+  return [...g.map(i=>({b:'g',i})),...a.filter(i=>!i.n).map(i=>({b:'a',i})),...a.filter(i=>i.n).map(i=>({b:'n',i}))]}
+ /* سؤال الخروج: من الجانب الأضعف في ما أجابه الطالب وحده */
+ function exitItem(s,id,A,skip,now=Date.now()){const e=tally(A),w=Object.entries(e.asp).sort((a,b)=>a[1][0]/a[1][1]-b[1][0]/b[1][1])[0];return draw(s,id,1,{now,keep:6,skip,focus:w?[w[0]]:[]})[0]||null}
+ /* الكتابة: نحكم على المهارة المقصودة وحدها، وننبّه إلى الحرف الآخر دون أن نحسبه */
+ const letters=t=>String(t).replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[^\u0621-\u064A]/g,'');
+ function typed(it,val){const a=letters(it.say),b=letters(val);if(a===b)return {ok:true};if(!b||Math.abs(a.length-b.length)>2)return {ok:false};
+  const f={mad:x=>x.slice(1).replace(/[^اوي]/g,''),last:x=>x.slice(-1),al:x=>/^ال/.test(x)?'ال'+x[2]:x[0],first:x=>x[0]}[it.tgt];
+  let d=0;for(let i=0;i<Math.max(a.length,b.length);i++)if(a[i]!==b[i])d++;
+  return f&&f(a)===f(b)&&(a.length!==b.length||d<=1)?{ok:true,other:1}:{ok:false}}
 
  /* ---------- سجل الطالب ---------- */
  function M(s){if(!s.ms)s.ms={ev:{},used:{},log:[]};const m=s.ms;m.ev=m.ev||{};m.used=m.used||{};m.log=m.log||[];
@@ -120,7 +142,8 @@ function MSCore(O){
   const doubt=by(o=>o.st==='doubt');
   if(doubt.length){const id=doubt[0];return R('verify',id,T[id].conflict?`الأدلة على ${nm(id)} متعارضة، فنتحقق قبل تغيير المسار`:`أخطأ في ${nm(id)} في السبر، فنتأكد هل هو نمط أم خطأ عابر`,{ex:lastW(id)})}
   const fin=by((o,k)=>o.st==='near'&&k.only!=='smp');
-  const ready=fin.filter(id=>{const L=T[id].ev.filter(e=>e.t==='lesson');return !L.length||day(L[L.length-1].ts)!==day(now)});
+  const dry=id=>freshCount(s,id,now)<RULE.minFinal;
+  const ready=fin.filter(id=>{if(dry(id))return false;const L=T[id].ev.filter(e=>e.t==='lesson');return !L.length||day(L[L.length-1].ts)!==day(now)});
   if(ready.length)return R('final',ready[0],`أنهى درس ${nm(ready[0])} في يوم سابق، وحان التقويم النهائي ببنود لم يرها`);
   const smp=by(o=>o.needSmp==='send');
   if(smp.length)return R('sample',smp[0],`اجتاز التقويم النهائي في ${nm(smp[0])}، وبقيت عينة أداء يعتمدها المعلم`);
@@ -129,13 +152,16 @@ function MSCore(O){
   const need=by((o,k)=>o.st==='need'&&k.only!=='smp');
   const recent=m.log.filter(l=>l.act==='lesson').slice(-3),smpNew=order.filter(id=>BY[id].only==='smp'&&T[id].st==='unk'&&BY[id].pre.every(p=>BY[p].only!=='smp'||['ok','stable'].includes(T[p].st)));
   if(smpNew.length&&recent.length===3&&!recent.some(l=>BY[l.sk]?.only==='smp'))return R('lesson',smpNew[0],`بعد ثلاثة دروس، نأخذ عينة أداء في ${nm(smpNew[0])}`);
-  if(need.length)return lessonFor(need[0],T[need[0]].slip?`كان قد أتقن ${nm(need[0])} ثم تراجع، فنعود إليها بطريقة أخرى`:T[need[0]].fails?`تعثر في ${nm(need[0])}، فنغيّر طريقة الشرح والأمثلة`:`ثبت بالتحقق أن الخطأ نمط في ${nm(need[0])}: ${BY[need[0]].err}`);
+  /* درسان في اليوم للمهارة الواحدة يكفيان، ثم نعمل على غيرها أو نعود غدًا */
+  const full=id=>(m.ev[id]||[]).filter(e=>e.t==='lesson'&&day(e.ts)===day(now)).length>1;let later=null;
+  for(const id of need){const x=lessonFor(id,T[id].slip?`كان قد أتقن ${nm(id)} ثم تراجع، فنعود إليها بطريقة أخرى`:T[id].fails?`تعثر في ${nm(id)}، فنغيّر طريقة الشرح والأمثلة`:`ثبت بالتحقق أن الخطأ نمط في ${nm(id)}: ${BY[id].err}`);if(x.act!=='lesson'||!full(x.sk))return x;later=later||x.sk}
   const unk=order.filter(id=>T[id].st==='unk'&&BY[id].only!=='smp');
   if(unk.length)return {act:'probe',sk:unk[0],list:unk.slice(0,5),why:'مهارات لم تُقَس بعد، فلا نعدّها ضعفًا ولا إتقانًا'};
   if(smpNew.length)return R('lesson',smpNew[0],`عينة أداء أولى في ${nm(smpNew[0])}`);
-  const seen=order.filter(id=>T[id].st==='seen'&&BY[id].only!=='smp').sort((a,b)=>BY[b].b-BY[a].b);
+  const seen=order.filter(id=>T[id].st==='seen'&&BY[id].only!=='smp'&&!dry(id)).sort((a,b)=>BY[b].b-BY[a].b);
   if(seen.length)return R('final',seen[0],`ظهرت ${nm(seen[0])} سليمة في السبر، فنختبرها مباشرة دون درس`);
-  if(fin.length)return R('wait',fin[0],`التقويم النهائي في ${nm(fin[0])} غدًا، لأنه يكون في يوم غير يوم الدرس`);
+  if(later)return R('wait',later,`تدرّب اليوم مرتين على ${nm(later)}، ونعود إليها غدًا`,{rest:1});
+  if(fin.length)return dry(fin[0])?R('wait',fin[0],`لم تبقَ بنود جديدة تكفي لتقويم ${nm(fin[0])}، فيقيّمها المعلم بنفسه أو ننتظر`,{dry:1}):R('wait',fin[0],`التقويم النهائي في ${nm(fin[0])} غدًا، لأنه يكون في يوم غير يوم الدرس`);
   const up=SK.filter(k=>k.b===band(s)+1&&T[k.id].st==='unk'&&k.only!=='smp');
   if(up.length)return {act:'probe',sk:up[0].id,list:up.slice(0,5).map(k=>k.id),why:'أتقن ما في مستواه، فنفتح له مهارات أعلى'};
   return R('done','', 'لا خطوة مطلوبة الآن')}
@@ -149,5 +175,5 @@ function MSCore(O){
 
  /* ---------- ما يخص الصف ---------- */
  function groups(list,now){return SK.map(k=>({k,who:list.filter(s=>s.place||s.ms).filter(s=>status(s,k.id,now).st==='need')})).filter(g=>g.who.length>1).sort((a,b)=>b.who.length-a.who.length)}
- return {SK,BY,RULE,pool,guidedOf,draw,M,push,decide,useItems,tally,judge,status,all,next,cert,groups,band,playable,day,hash,samplesOf}}
+ return {SK,BY,RULE,pool,guidedOf,draw,M,push,decide,useItems,tally,judge,status,all,next,cert,groups,band,playable,day,hash,samplesOf,freshCount,itemOf,session,exitItem,typed}}
 if(typeof module!=='undefined')module.exports={MSCore,MS_RULE};
