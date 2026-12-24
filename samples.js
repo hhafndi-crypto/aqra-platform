@@ -45,7 +45,8 @@ function AqraWorks(P){
  const state=w=>w.st!=='sent'?'done':w.up||'sent';
  const chipOf=w=>`<span class="pill ${ST[state(w)][1]}" data-wst="${esc(w.id)}">${ST[state(w)][0]}</span>`;
  const RES={ok:'اعتمده معلمك',back:'أعده معلمك مع ملاحظة',weak:'العينة غير واضحة، وليس هذا خطأ منك'};
- const paint=w=>{$$('[data-wst]').forEach(e=>{if(e.dataset.wst===w.id){e.textContent=ST[state(w)][0];e.className='pill '+ST[state(w)][1]}});$$('[data-wre]').forEach(e=>{if(e.dataset.wre===w.id)e.hidden=!['wait','fail'].includes(state(w))})};
+ let watch=null;
+ const paint=w=>{watch?.();$$('[data-wst]').forEach(e=>{if(e.dataset.wst===w.id){e.textContent=ST[state(w)][0];e.className='pill '+ST[state(w)][1]}});$$('[data-wre]').forEach(e=>{if(e.dataset.wre===w.id)e.hidden=!['wait','fail'].includes(state(w))})};
  const fire=w=>subs.forEach(f=>{try{f(w)}catch(e){console.error(e)}});
 
  /* ---------- الإرسال ---------- */
@@ -62,6 +63,8 @@ function AqraWorks(P){
  let busy=null;
  const timeout=(p,ms)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n({code:'unavailable'}),ms))]);
  function flush(){return busy||(busy=flushAll().catch(e=>console.warn('works',e?.code||e)).finally(()=>busy=null))}
+ /* الخادم يرفض قراءة عينة لا وجود لها، فالرفض هنا يعني أنها لم تصل */
+ const arrived=(C,id)=>timeout(C.F.getDoc(C.D('work',id)),2e4).then(d=>d.exists()).catch(e=>{if(C.offline(e))throw e;return false});
  async function flushAll(){
   if(!cloud()||S.asT)return;const C=CL().work,mine=W().filter(w=>w.up&&w.up!=='sent'&&w.up!=='lost'&&w.sid===C.me().sid),rev=W().filter(w=>w.rup);
   if(!mine.length&&!rev.length)return;const off=()=>navigator.onLine===false;
@@ -69,13 +72,13 @@ function AqraWorks(P){
    if(off()){if(w.up!=='wait'){w.up='wait';paint(w)}continue}
    const b=blobOf(await get(w.id));if(!b){w.up='lost';paint(w);continue}
    w.up='sending';paint(w);
-   try{await C.ready();const F=C.F;let there=false;if(w.tried)there=(await timeout(F.getDoc(C.D('work',w.id)),2e4)).exists();
+   try{await C.ready();const F=C.F;let there=false;if(w.tried)there=await arrived(C,w.id);
     if(!there){w.tried=1;const x=F.writeBatch(C.fs());x.set(C.D('work',w.id),{sid:w.sid,cls:w.cls,k:w.k,task:w.task,skill:w.skill,n:w.n,prev:w.prev||'',t:w.t,j:jOf(w),st:'sent',u:F.serverTimestamp()});
      x.set(C.D('media',w.id),{sid:w.sid,cls:w.cls,m:b.type,b:F.Bytes.fromUint8Array(new Uint8Array(await b.arrayBuffer())),u:F.serverTimestamp()});await timeout(x.commit(),6e4)}
     w.up='sent';delete w.err;delete w.tried}
    catch(e){const c=String(e?.code||e);w.up=C.offline(e)?'wait':'fail';w.err=c.slice(0,60);
     /* رفض الخادم قد يعني أن العينة وصلت من قبل، أو أن الطالب نُقل إلى صف آخر */
-    if(w.up==='fail'){try{if((await C.F.getDoc(C.D('work',w.id))).exists()){w.up='sent';delete w.err}else if(C.me().cls&&C.me().cls!==w.cls){w.cls=C.me().cls;w.up='wait'}}catch(x){}}}
+    if(w.up==='fail'){try{if(await arrived(C,w.id)){w.up='sent';delete w.err}else if(C.me().cls&&C.me().cls!==w.cls){w.cls=C.me().cls;w.up='wait'}}catch(x){}}}
    paint(w)}
   for(const w of rev){if(off())break;try{await C.ready();await timeout(C.F.updateDoc(C.D('work',w.id),{st:w.st,rv:JSON.stringify(w.rv),by:C.me().uid,ru:C.F.serverTimestamp()}),3e4);delete w.rup;delete w.rerr}catch(e){w.rerr=C.offline(e)?'wait':'fail'}}
   C.cache()}
@@ -128,8 +131,8 @@ function AqraWorks(P){
  async function photo(img,rot){for(const [m,q] of [[1500,.72],[1300,.6],[1000,.5]]){const k=Math.min(1,m/Math.max(img.width,img.height)),w=Math.round(img.width*k),h=Math.round(img.height*k),t=rot%2,[c,x]=canvas(t?h:w,t?w:h);x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/2);x.drawImage(img,-w/2,-h/2,w,h);const b=await jpeg(c,q);if(b.size<4e5||m===1000)return {b,c}}}
  /* وضوح الصورة: قوة الحواف وإضاءة الورقة. الحدود تقدير منا جُرّب على صور مصنوعة، ولذلك ينبّه الفحص ولا يمنع */
  function sharp(c){const k=Math.min(1,640/Math.max(c.width,c.height)),w=Math.round(c.width*k),h=Math.round(c.height*k),[d,x]=canvas(w,h);x.drawImage(c,0,0,w,h);const p=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);let sum=0;for(let i=0;i<g.length;i++){g[i]=.3*p[i*4]+.59*p[i*4+1]+.11*p[i*4+2];sum+=g[i]}
-  const e=[];let lo=255,hi=0;for(let y=1;y<h-1;y++)for(let i=y*w+1;i<y*w+w-1;i++){e.push(Math.abs(4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w]));if(i%7===0){lo=Math.min(lo,g[i]);hi=Math.max(hi,g[i])}}
-  e.sort((a,b)=>b-a);const top=e[Math.floor(e.length*.004)]||0,mean=sum/g.length;return {top,mean,range:hi-lo,why:mean<70?'dark':hi-lo<40?'empty':top<(hi-lo)*.16?'blur':''}}
+  const e=[],K=[];let lo=255,hi=0;for(let Y=0;Y+32<=h;Y+=32)for(let X=0;X+32<=w;X+=32){let a=255,b=0;for(let y=Y;y<Y+32;y+=2)for(let q=X;q<X+32;q+=2){const v=g[y*w+q];a=Math.min(a,v);b=Math.max(b,v)}K.push(b-a)}K.sort((a,b)=>b-a);const ink=K[Math.floor(K.length*.02)]||0;for(let y=1;y<h-1;y++)for(let i=y*w+1;i<y*w+w-1;i++){e.push(Math.abs(4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w]));if(i%7===0){lo=Math.min(lo,g[i]);hi=Math.max(hi,g[i])}}
+  e.sort((a,b)=>b-a);const top=e[Math.floor(e.length*.004)]||0,mean=sum/g.length;return {top,mean,ink,range:hi-lo,why:mean<70?'dark':ink<34?'empty':top<(hi-lo)*.16?'blur':''}}
  const PHOTO={dark:'الصورة مظلمة. صوّر قرب نافذة أو مصباح.',empty:'لا تظهر كتابة في الصورة. قرّب الهاتف من الورقة.',blur:'الصورة غير واضحة. ثبّت الهاتف، وانتظر لحظة، ثم صوّر.'};
 
  /* ---------- الصوت ---------- */
@@ -150,8 +153,8 @@ function AqraWorks(P){
   try{w=await send(o,blob)}catch(e){console.error(e);b.disabled=false;b.textContent='أرسل إلى المعلم';$('#wmsg').innerHTML='<div class="fb bad"><b>لم يُحفظ عملك.</b> مساحة الجهاز ممتلئة أو التخزين مغلق. لا تغلق الصفحة، وأخبر معلمك.</div>';return}
   if(stage!=null)P.record(stage,null,{type:'poll'},o.k);if(!w)return P.advance();
   box.innerHTML=`<h3>${o.k==='hw'?'عينة خطك':'تسجيلك'}</h3><p>${chipOf(w)}</p><p class="mut" id="wexp"></p><div class="row"><button class="btn" id="wrs" data-wre="${esc(w.id)}" hidden>أعد الإرسال الآن</button></div>${P.nextBtn('التالي')}`;P.bindNext();
-  const say=()=>{const e=$('#wexp');if(!e)return clearInterval(tm);const t={local:'عملك على هذا الجهاز وحده. يراه معلمك إذا فتح الموقع من هذا الجهاز.',sending:'لا تغلق الصفحة الآن.',wait:'عملك محفوظ على هذا الجهاز، ويُرسل وحده حين يعود الإنترنت. لا تكتبه مرة أخرى.',fail:'عملك محفوظ على هذا الجهاز. اضغط «أعد الإرسال الآن».',sent:'يستطيع معلمك الآن أن يفتحه. سترى رأيه في صفحة «أعمالي عند المعلم».'}[state(w)]||'';if(e.textContent!==t)e.textContent=t;paint(w)};
-  say();const tm=setInterval(say,400);$('#wrs').onclick=()=>flush()}
+  const say=()=>{const e=$('#wexp');if(!e){watch=null;return}const t={local:'عملك على هذا الجهاز وحده. يراه معلمك إذا فتح الموقع من هذا الجهاز.',sending:'لا تغلق الصفحة الآن.',wait:'عملك محفوظ على هذا الجهاز، ويُرسل وحده حين يعود الإنترنت. لا تكتبه مرة أخرى.',fail:'عملك محفوظ على هذا الجهاز. اضغط «أعد الإرسال الآن».',sent:'يستطيع معلمك الآن أن يفتحه. سترى رأيه في صفحة «أعمالي عند المعلم».'}[state(w)]||'';if(e.textContent!==t)e.textContent=t};
+  say();paint(w);watch=say;$('#wrs').onclick=()=>flush()}
 
  /* ---------- كتابة مستقلة: على الشاشة أو صورة من الورق ---------- */
  function hw(box,it,stage){
@@ -224,6 +227,8 @@ function AqraWorks(P){
   if(!S.asT){const n=fresh(s).map(w=>w.id);if(n.length){s.wseen=[...seenOf(s),...n].slice(-80);save()}}}
  function again(id){const w=W().find(x=>x.id===id);if(!w)return;const words=w.rv?.next?.length?w.rv.next:w.words,ba=w.skill==='hw_ba';
   P.newRun({kind:'work',title:titleOf(w),screens:[{it:{type:w.k==='hw'?'hw':'voice',q:ba&&w.rv?.next?.length?'اكتب هذه الكلمات الجديدة. انتبه إلى نقطة الباء.':w.q,words,text:w.text,skill:w.skill,task:w.task,crit:w.crit,title:w.title,from:w.id,mute:w.k==='rec'&&!!w.skill},stage:'task'}],end:()=>P.go('works')})}
+ /* عينة واحدة خارج الدرس */
+ const task=(it,end)=>P.newRun({kind:'work',title:it.title||'',screens:[{it,stage:'task'}],end:end||(()=>P.go('works'))});
  /* تنبيه في صفحة اليوم */
  function home(s){const F=fresh(s),B=W().filter(w=>w.sid===s.id&&['back','weak'].includes(w.st)&&last(s.id,w)),wait=W().filter(w=>w.sid===s.id&&['wait','fail','lost'].includes(w.up)).length;if(!F.length&&!B.length&&!wait)return '';
   return `<section class="dnote"><h2>أعمالي عند المعلم</h2>${F.filter(w=>w.st==='ok').map(w=>`<p><b>${esc(titleOf(w))}:</b> ${RES.ok}. ${esc(w.rv?.note||'')}</p>`).join('')}${B.map(w=>`<p><b>${esc(titleOf(w))}:</b> ${esc(w.rv?.note||RES[w.st])} <button class="btn sm pri" data-again="${esc(w.id)}">أعد المحاولة</button></p>`).join('')}${wait?`<p>${wait===1?'عندك عمل لم يصل بعد':`عندك ${P.ar(wait)} أعمال لم تصل بعد`}. تُرسل وحدها حين يعود الإنترنت.</p>`:''}<button class="btn sm" data-works>افتح أعمالي</button></section>`}
@@ -257,7 +262,7 @@ function AqraWorks(P){
    ${prev?`<details><summary>قارن بالمحاولة السابقة</summary><div class="wmed" data-wm="${esc(prev.id)}"></div>${prev.rv?.note?`<p class="small">ملاحظتك: ${esc(prev.rv.note)}</p>`:''}</details>`:''}
    ${write?`<div class="rd wtext">${esc(r.ans)}</div><details><summary class="small">ما يقترحه المدقق الآلي</summary><ul>${(x=>[...x.issues,...x.ideas].map(y=>`<li>${esc(y)}</li>`).join('')||'<li>لا اقتراحات.</li>')(P.checkWriting(r.ans,0))}</ul></details>`:''}
    ${r&&!write?`<p class="notice">هذا عمل قديم من نسخة سابقة، ولم يصل ملفه من جهاز الطالب. إذا دخل الطالب من جهازه الأول وصل وحده. وإلا فاطلب منه أن يعيده.</p>`:''}
-   ${W0.length&&!(r&&!write)?`<fieldset class="wjudge"><legend><b>${w.skill==='hw_ba'?'هل النقطة واحدة وتحت الباء؟':w.k==='hw'?'هل كتب الكلمة كما يجب؟':'هل قرأ الكلمة صحيحة؟'}</b></legend>${st.w.map((x,i)=>`<div class="wjr"><span class="rd">${esc(x.w)}</span><button data-j="${i}" data-v="1">نعم</button><button data-j="${i}" data-v="0">لا</button><button data-j="${i}" data-v="">لا يظهر</button></div>`).join('')}</fieldset>`:''}
+   ${W0.length&&!(r&&!write)?`<fieldset class="wjudge"><legend><b>${w.skill==='hw_ba'?'هل النقطة واحدة وتحت الباء؟':w.k==='hw'?'هل كتب الكلمة كما يجب؟':'هل قرأ الكلمة صحيحة؟'}</b></legend>${st.w.map((x,i)=>`<div class="wjr"><span class="rd">${esc(x.w)}</span><button data-j="${i}" data-v="1">نعم</button><button data-j="${i}" data-v="0">لا</button><button data-j="${i}" data-v="">${w.k==='hw'?'لا تظهر':'لم أسمعها'}</button></div>`).join('')}</fieldset>`:''}
    ${flu?`<fieldset class="wjudge"><legend><b>اضغط كل كلمة أخطأ فيها</b></legend><p class="rd dtxt">${T.map((x,i)=>`<span class="wf" data-f="${i}" tabindex="0">${esc(x)}</span>`).join(' ')}</p><div class="row"><button class="btn sm" id="wend">حدّد آخر كلمة قرأها</button><b id="wcpm"></b></div></fieldset>`:''}
    ${r&&!write?'':crit.map((k,i)=>`<fieldset class="wjudge"><legend><b>${esc(critName(k))}</b></legend><div class="wlv">${levels(k).map((t,v)=>`<button data-c="${i}" data-v="${2-v}">${esc(t)}</button>`).join('')}<button data-c="${i}" data-v="na">غير منطبق</button></div></fieldset>`).join('')}
    <label for="wnote">ملاحظة للطالب</label><div class="row" id="wtips"></div><textarea id="wnote" data-note rows="2" dir="rtl" placeholder="اختر جملة مما فوق، أو اكتب بنفسك">${esc(w?.rv?.note||'')}</textarea><p id="werr" class="small" role="alert"></p>
@@ -295,20 +300,20 @@ function AqraWorks(P){
    d.students.forEach(s=>{const x=ids.has(s.id)&&stu(s.id);if(x){s.mastered=x.mastered;s.pending=x.pending;if(x.ms)s.ms=x.ms}});P.store(d)}catch(e){}}
 
  /* ---------- لوحة المعلم ---------- */
- const WK=7*FULL;
+ const WK=7*FULL,dayN=n=>n===1?'يوم':n===2?'يومين':n<11?P.ar(n)+' أيام':P.ar(n)+' يومًا';
  function needs(){const M=new Map(),add=(s,p,t)=>{const x=M.get(s.id)||{s,p:0,t:[]};x.p+=p;if(!x.t.includes(t))x.t.push(t);M.set(s.id,x)};
   DB().students.forEach(s=>{const L=W().filter(w=>w.sid===s.id).sort((a,b)=>a.t-b.t),by={};L.forEach(w=>{const k=w.skill||w.task||w.k;(by[k]=by[k]||[]).push(w)});
-   Object.values(by).forEach(a=>{let n=0;a.slice().reverse().every(w=>w.st==='back'?++n:w.st==='sent'||w.st==='weak');if(n>=2)add(s,5,`أعدت له «${titleOf(a.at(-1))}» ${n===2?'مرتين':P.ar(n)+' مرات'}`);const z=a.at(-1);if(z.st==='back'&&n<2&&now()-(z.rv?.at||z.t)>3*FULL)add(s,2,`لم يعد محاولة «${titleOf(z)}» منذ ${P.ar(Math.floor((now()-(z.rv?.at||z.t))/FULL))} أيام`)});
+   Object.values(by).forEach(a=>{let n=0;a.slice().reverse().every(w=>w.st==='back'?++n:w.st==='sent'||w.st==='weak');if(n>=2)add(s,5,`أعدت له «${titleOf(a.at(-1))}» ${n===2?'مرتين':P.ar(n)+' مرات'}`);const z=a.at(-1);if(z.st==='back'&&n<2&&now()-(z.rv?.at||z.t)>3*FULL)add(s,2,`لم يعد محاولة «${titleOf(z)}» منذ ${dayN(Math.floor((now()-(z.rv?.at||z.t))/FULL))}`)});
    Object.entries(s.fails||{}).forEach(([id,n])=>{if(n>=2)add(s,4,`تعثّر ${n===2?'مرتين':P.ar(n)+' مرات'} في «${plain(P.step(id)?.title||id)}»`)});
-   if(!s.place)add(s,3,'لم يُجرِ اختبار الفرز بعد');else if(!s.last||now()-s.last>WK)add(s,3,s.last?`لم يدخل منذ ${P.ar(Math.floor((now()-s.last)/FULL))} يومًا`:'لم يدخل بعد')});
+   if(!s.place){}else if(!s.last||now()-s.last>WK)add(s,3,s.last?`لم يدخل منذ ${dayN(Math.floor((now()-s.last)/FULL))}`:'لم يدخل بعد')});
   return [...M.values()].sort((a,b)=>b.p-a.p)}
  function groups(){const G={},since=now()-14*FULL,add=(k,id)=>{(G[k]=G[k]||new Set()).add(id)};DB().log.forEach(l=>{if(l.ts>since)Object.entries(l.tags||{}).forEach(([k,n])=>{if(n>0)add(k,l.sid)})});
   W().forEach(w=>{if(w.st!=='back'||now()-(w.rv?.at||0)>14*FULL)return;(w.rv.crit||[]).forEach(c=>{if(c.v===0||c.v===1)add(critName(c.k),w.sid)});if((w.rv.words||[]).some(x=>x.ok===false))add(titleOf(w),w.sid)});
   return Object.entries(G).map(([k,v])=>[k,[...v].map(stu).filter(Boolean)]).filter(x=>x[1].length>1).sort((a,b)=>b[1].length-a[1].length).slice(0,4)}
  function changed(){return DB().students.filter(s=>s.place).map(s=>{const t0=s.place.ts||0,ok=W().filter(w=>w.sid===s.id&&w.st==='ok'&&w.t>t0),up=P.strands.filter(x=>s.start&&s.lv[x.k]>(s.start[x.k]||s.lv[x.k])),done=(s.mastered||[]).length;return {s,ok,up,done,n:ok.length*2+up.length*3+done}})}
- function dash(){const Q=queue(),N=needs(),G=groups(),C=changed(),old=Q.reduce((a,x)=>Math.min(a,x.t),now()),days=Math.floor((now()-old)/FULL),nk=P.nkPend(),by=k=>Q.filter(x=>(x.w?x.w.k:'write')===k).length,op=s=>`<button class="btn sm" data-open="${s.id}">افتح</button>`;
-  return `<div class="wdash"><section class="card"><h3>ما الذي ينتظرني؟</h3>${Q.length||nk?`<p class="wnum">${P.ar(Q.length+nk)}</p><p>${[['hw','خط'],['rec','صوت'],['write','كتابة']].filter(x=>by(x[0])).map(x=>`${x[1]}: ${P.ar(by(x[0]))}`).join(' · ')}${nk?` · أوراق خط النسخ: ${P.ar(nk)}`:''}</p>${Q.length&&days?`<p class="small">أقدمها ينتظر منذ ${days===1?'يوم':days===2?'يومين':P.ar(days)+' أيام'}.</p>`:''}<button class="btn pri" ${Q.length?'data-inbox':'data-nk'}>ابدأ المراجعة</button>`:'<p>لا شيء ينتظرك الآن.</p>'}</section>
-   <section class="card"><h3>من يحتاج تدخلي اليوم؟</h3>${N.slice(0,5).map(x=>`<div class="alert"><b>${esc(x.s.name)}</b>: ${x.t.slice(0,2).map(esc).join('، و')} ${op(x.s)}</div>`).join('')||'<p>لا أحد الآن.</p>'}${N.length>5?`<details><summary>بقية القائمة (${P.ar(N.length-5)})</summary>${N.slice(5).map(x=>`<div class="alert"><b>${esc(x.s.name)}</b>: ${x.t.slice(0,2).map(esc).join('، و')} ${op(x.s)}</div>`).join('')}</details>`:''}</section>
+ function dash(){const Q=queue(),N=needs(),NP=DB().students.filter(s=>!s.place),G=groups(),C=changed(),old=Q.reduce((a,x)=>Math.min(a,x.t),now()),days=Math.floor((now()-old)/FULL),nk=P.nkPend(),by=k=>Q.filter(x=>(x.w?x.w.k:'write')===k).length,op=s=>`<button class="btn sm" data-open="${s.id}">افتح</button>`;
+  return `<div class="wdash"><section class="card"><h3>ما الذي ينتظرني؟</h3>${Q.length||nk?`<p class="wnum">${P.ar(Q.length+nk)}</p><p>${[['hw','خط'],['rec','صوت'],['write','كتابة']].filter(x=>by(x[0])).map(x=>`${x[1]}: ${P.ar(by(x[0]))}`).join(' · ')}${nk?` · أوراق خط النسخ: ${P.ar(nk)}`:''}</p>${Q.length&&days?`<p class="small">أقدمها ينتظر منذ ${dayN(days)}.</p>`:''}<button class="btn pri" ${Q.length?'data-inbox':'data-nk'}>ابدأ المراجعة</button>`:'<p>لا شيء ينتظرك الآن.</p>'}</section>
+   <section class="card"><h3>من يحتاج تدخلي اليوم؟</h3>${N.slice(0,5).map(x=>`<div class="alert"><b>${esc(x.s.name)}</b>: ${x.t.slice(0,2).map(esc).join('، و')} ${op(x.s)}</div>`).join('')||(NP.length?'':'<p>لا أحد الآن.</p>')}${NP.length?`<details class="alert"><summary>لم يبدؤوا اختبار الفرز بعد (${P.ar(NP.length)})</summary>${NP.map(s=>`<p>${esc(s.name)} ${op(s)}</p>`).join('')}</details>`:''}${N.length>5?`<details><summary>بقية القائمة (${P.ar(N.length-5)})</summary>${N.slice(5).map(x=>`<div class="alert"><b>${esc(x.s.name)}</b>: ${x.t.slice(0,2).map(esc).join('، و')} ${op(x.s)}</div>`).join('')}</details>`:''}</section>
    <section class="card"><h3>ماذا تغيّر منذ السبر؟</h3>${C.length?`${C.filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,5).map(x=>`<p><b>${esc(x.s.name)}</b>: ${[x.up.length?'ارتفع في '+x.up.slice(0,3).map(y=>esc(y.n)).join(' و'):'',x.ok.length?`${P.ar(x.ok.length)} عينات اعتمدتها`:'',x.done?`${P.ar(x.done)} خطوات أتقنها`:''].filter(Boolean).join('، ')}</p>`).join('')||''}${(z=>z.length?`<p class="small">لا تغيّر بعد عند: ${z.slice(0,8).map(x=>esc(x.s.name)).join('، ')}${z.length>8?' وغيرهم':''}</p>`:'')(C.filter(x=>!x.n))}`:'<p>لم يُجرِ أحد اختبار الفرز بعد.</p>'}</section>
    <section class="card"><h3>أخطاء مشتركة</h3>${G.map(([k,L])=>`<p><b>${esc(k)}</b><br>مجموعة مقترحة لحصة قصيرة: ${L.slice(0,8).map(s=>esc(s.name)).join('، ')}</p>`).join('')||'<p class="mut">تظهر هنا إذا تكرر خطأ عند طالبين أو أكثر في آخر أسبوعين.</p>'}</section></div>`}
  const evidence=s=>{const L=W().filter(w=>w.sid===s.id&&!nkWork(w)).sort((a,b)=>b.t-a.t);return `<div class="card" style="margin-top:14px"><h3>أعماله بالترتيب</h3>${L.length?`<div class="wgrid">${L.slice(0,8).map(w=>card(w,s,isQ(w)?`<button class="btn sm pri" data-inbox="${esc(w.id)}">راجعه الآن</button>`:'')).join('')}</div>`:'<p class="mut">لم يرسل عينة خط أو صوت بعد.</p>'}</div>`};
@@ -337,4 +342,4 @@ function AqraWorks(P){
  async function leave(){const L=W().filter(w=>w.up==='sent'&&!w.rup).map(w=>w.id);urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();for(const id of L)await del(id);lastPull=0;note='';return W().filter(w=>['wait','fail','sending'].includes(w.up)||w.rup).length}
  const pending=()=>W().filter(w=>['wait','fail','sending'].includes(w.up)||w.rup).length;
  const list=(sid,f={})=>[...W().filter(w=>w.sid===sid),...DB().reviews.filter(r=>r.sid===sid&&r.kind==='write').map(asWork)].filter(w=>(!f.skill||w.skill===f.skill)&&(!f.k||w.k===f.k)).sort((a,b)=>a.t-b.t);
- return {hw,voice,send,list,media,onReview:f=>{subs.push(f)},award,awards,queue,count,inbox,dash,evidence,parent,home,fill,view:vWorks,again,sync,flush,pull,leave,pending,sheet,sheetOf,sheetDone,modeChip,titleOf,rescue,sharp,photo,loadImg,enough,ink:(x,B,w,h)=>inkOn(x,B,0,0,w,h)}}
+ return {hw,voice,send,list,media,onReview:f=>{subs.push(f)},award,awards,queue,count,inbox,dash,evidence,parent,home,fill,view:vWorks,again,task,sync,flush,pull,leave,pending,sheet,sheetOf,sheetDone,modeChip,titleOf,rescue,sharp,photo,loadImg,enough,ink:(x,B,w,h)=>inkOn(x,B,0,0,w,h)}}
