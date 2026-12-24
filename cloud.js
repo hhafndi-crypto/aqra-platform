@@ -161,7 +161,7 @@ function AqraCloud(P){
     else if(/resource-exhausted/.test(c))show('full');else if(offline(e))show('off');else{console.error(e);show('bad')}return false}});
   busy=p;return p}
  const push=()=>run(()=>pushNow()),pull=all=>run(async()=>{await pullNow(all);if(changes().length)await pushNow()});
- const idle=()=>!$('#dlg')?.open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!$$('#app textarea,#app [data-note]').some(x=>x.value);
+ const idle=()=>!$('#dlg')?.open&&!$('#app details[open]:not(.card) form')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!$$('#app textarea,#app [data-note]').some(x=>x.value);
  async function tick(){
   if(!on||S.asT||document.hidden)return;const st=staff();
   if(dirty&&now()-lastPush>(st?STAFF_PUSH:PUSH)*(state==='ok'||state==='wait'?1:2))await push();

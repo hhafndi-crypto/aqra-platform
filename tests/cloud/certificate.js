@@ -97,7 +97,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await A.click('.mscard.ok [data-ms]');
   for (let i = 0; i < 20 && !await A.$('#cpdf:not([disabled])'); i++) { await L.tick(A, 500); await wait(200); }
   L.ok(await A.$('#cpdf:not([disabled])'), 'فتح الشهادة على الهاتف');
+  /* الطالب تخطّى كتابة اسمه عند الدخول، والأسماء لا تُرفع */
+  const alt = () => A.evaluate(() => document.querySelector('#cpv img')?.alt || '');
+  L.ok(await A.$('#dlg[open] #cnmi'), 'لا اسم على هذا الهاتف: تطلب الصفحة كتابته');
+  await L.shot(A, 'k3-noname');
+  await A.fill('#cnmi', 'ليلى');
+  await A.click('#cnm button');
+  const named = await C.until(async () => { await L.tick(A, 300); return /ليلى/.test(await alt()); });
+  L.ok(named, 'وبعد كتابته يظهر على الشهادة');
   await L.shot(A, 'k3-cert', { fullPage: true });
+  await A.reload();
+  for (let i = 0; i < 20 && !/ليلى/.test(await alt()); i++) { await L.tick(A, 500); await wait(200); }
+  L.ok(/ليلى/.test(await alt()) && !await A.$('#dlg[open]'), 'وبعد إعادة التحميل يبقى، ولا يُطلب ثانية');
+  L.ok(!JSON.stringify([await C.doc('students/' + sid), await C.docs('award'), await C.docs('rec')]).includes('ليلى'), 'ولم يصل الاسم إلى الخادم');
 
   const D = await C.enter(b, L, s, L.desk);
   await wait(2500);
