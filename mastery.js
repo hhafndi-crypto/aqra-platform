@@ -404,7 +404,7 @@ function AqraMastery(P){
  /* ---------- سبر البداية: كل إجابة دليل على مهارة ---------- */
  function place(s,A){const t=now(),n={},by={},O=['A','B','C','D','E'];
   A.forEach(a=>{let id='';const i=n[a.stage]=(n[a.stage]??-1)+1,it=a.it||{};if(it.type==='poll')return;if(O.includes(a.stage))id=MS_PLACE[a.stage][i];
-   else if(a.stage==='PL')id=it.say?(P.plain(it.say).length<2?'snd':'wrd'):'lis';else if(a.stage==='PD'){const w=P.plain(it.say||it.a||'');id=/ة$/.test(w)?'dta':/^ال/.test(w)?'dal':/[^و]ا|و|ي/.test(w.slice(1))?'dmd':''}
+   else if(a.stage==='PL')id=it.say?(P.plain(it.say).length<2?'snd':'wrd'):'lis';else if(a.stage==='PD'){const v=it.say||it.a||'',w=P.plain(v);id=/ة$/.test(w)?'dta':/^ال/.test(w)?'dal':/َا|ُو|ِي/.test(v)?'dmd':''}
    if(!id||!K[id])return;(by[id]=by[id]||[]).push({it:{asp:'',k:it.say?'h':'c',say:it.say,show:it.show,q:it.q||'',opts:[it.opts?it.opts[it.a]:it.a||'']},ok:a.ok===true,ans:a.ok==='idk'?'لا أعرف':a.ans})});
   s.ms=s.ms||{ev:{},used:{},log:[]};s.ms.old=1;const m=C.M(s);for(const id in by)C.push(m,id,{ts:t,t:'place',...C.tally(by[id])});const x=C.next(s,t);C.decide(s,x.sk||'',x.act,x.why,t)}
 
