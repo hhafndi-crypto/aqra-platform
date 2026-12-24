@@ -3,7 +3,7 @@
    الصور والأصوات والخطوط: من الجهاز إن حُفظت. وصفحة «اليوم» ترسل قائمة ما يلزم الدرس الحالي والتالي ليُحفظ (رسالة keep). */
 /* إذا تغيّر تسجيل أو صورة أو bank-times.js فارفع رقم MEDIA، وإلا بقي القديم على أجهزة الطلاب. */
 const SHELL='aqra-shell-1',MEDIA='aqra-media-2',MAX=1500;
-const FILES=['./','daily.css','skills-data.js','flubank-data.js','bank-times.js','bank-images.js','glossary-data.js','basics-units.js','basics.js','bank-questions.js','school-lessons.js','daily-data.js','lesson-audio.js','daily.js','review.js','manifest.webmanifest','icons/icon-192.png'];
+const FILES=['./','daily.css','skills-data.js','flubank-data.js','bank-times.js','bank-images.js','glossary-data.js','basics-units.js','basics.js','bank-questions.js','school-lessons.js','daily-data.js','lesson-audio.js','daily.js','review.js','cloud-config.js','cloud.js','lib/firebase-lite.js','manifest.webmanifest','icons/icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('aqra-')&&x!==SHELL&&x!==MEDIA).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 /* مشغّل الصوت يطلب جزءًا من الملف (Range)، فنقتطعه من النسخة المحفوظة */

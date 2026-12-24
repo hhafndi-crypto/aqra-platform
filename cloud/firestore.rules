@@ -1,0 +1,46 @@
+rules_version = '2';
+// قواعد الحماية لمنصة «أقرأ وأعبّر». ضع رقم المعلم الرئيسي (UID) مكان ADMIN_UID ثم انشرها في Firebase.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function admin() { return request.auth != null && request.auth.uid == 'ADMIN_UID'; }
+    function known() { return request.auth != null && exists(/databases/$(db)/documents/users/$(request.auth.uid)); }
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function family(sid) { return known() && me().role in ['student', 'parent'] && me().sid == sid; }
+    function teaches(cls) { return known() && me().role == 'teacher' && cls in me().classes; }
+    function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // رقم إصدار كلمة السر لكل رمز: يُقرأ قبل الدخول، وليس فيه اسم ولا كلمة سر
+    match /logins/{code} {
+      allow get: if true;
+      allow list, write: if admin();
+    }
+    match /users/{uid} {
+      allow get: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow list, write: if admin();
+    }
+    match /shared/{doc} {
+      allow read: if admin() || known();
+      allow write: if admin();
+    }
+    match /students/{sid} {
+      allow read: if admin() || family(sid) || teaches(resource.data.cls);
+      allow create, delete: if admin();
+      allow update: if admin()
+        || (family(sid) && me().role == 'student' && only(['f', 'u']) && request.resource.data.u == request.time)
+        || (teaches(resource.data.cls) && only(['f', 'u']) && request.resource.data.u == request.time);
+    }
+    // سجل شهر لكل طالب: جزء يكتبه الطالب (s)، وجزء لكل معلم (رقم المعلم)
+    match /rec/{id} {
+      function mine() {
+        let d = request.resource.data;
+        return known() && d.keys().hasOnly(['sid', 'cls', 'ym', 'j', 'u']) && d.j is string && d.ym is string && d.u == request.time
+          && ((me().role == 'student' && d.sid == me().sid && d.cls == me().cls && id == d.sid + '_' + d.ym + '_s')
+            || (me().role == 'teacher' && d.cls in me().classes && id == d.sid + '_' + d.ym + '_' + request.auth.uid
+              && get(/databases/$(db)/documents/students/$(d.sid)).data.cls == d.cls));
+      }
+      allow read: if admin() || family(resource.data.sid) || teaches(resource.data.cls);
+      allow create, update: if admin() || mine();
+      allow delete: if admin();
+    }
+  }
+}
