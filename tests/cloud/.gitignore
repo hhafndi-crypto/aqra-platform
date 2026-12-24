@@ -1,0 +1,9 @@
+*.png
+*.jpg
+*.log
+acc.json
+bk.json
+firestore.rules
+node_modules
+package.json
+package-lock.json
