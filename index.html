@@ -1724,10 +1724,12 @@ const hideMute=()=>{document.querySelectorAll('[data-say]').forEach(b=>{b.hidden
 try{new MutationObserver(()=>hideMute()).observe(document.documentElement,{childList:true,subtree:true});speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',hideMute)}catch(e){}
 const sayBtn=(t,label='استمع')=>`<button class="btn sm" data-say="${esc(t)}">🔊 ${label}</button>`;
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-say]');if(b){speak(b.dataset.say);return}
+ const b=e.target.closest('[data-say]');if(b){const W=b.hasAttribute('data-q')?[...b.parentNode.querySelectorAll('.w')]:[];speak(b.dataset.say,undefined,W.length===wordsOf(b.dataset.say).length?W:undefined);return}
  const w=e.target.closest('.w');if(w){$$('.w.on').forEach(x=>x.classList.remove('on'));w.classList.add('on');speak(w.dataset.w).then(()=>w.classList.remove('on'))}
 });
 const words=t=>esc(t).split(/\s+/).map(x=>!/[\u0621-\u064A]/.test(x)?x:`<span class="w" data-w="${esc(akey(x.replace(/&[a-z]+;/g,'')))}">${x}</span>`).join(' ');
+/* السؤال وبجانبه زر يقرؤه كاملًا: من تسجيله إن وُجد، وإلا كلمة كلمة مع تلوين الكلمة المقروءة */
+const qLine=q=>words(q)+' '+sayBtn(q,'السؤال').replace('data-say','data-q data-say');
 const sentences=t=>String(t).split(/(?<=[.!؟])\s+/).filter(Boolean);
 
 function soundTest(){
@@ -1900,7 +1902,7 @@ function renderItem(it,stage){
  if(it.type==='vcards'&&RUN.lesson){const L=RUN.lesson;box.innerHTML=`<h3>كَلِمَاتُ الدَّرْسِ الْجَدِيدَةُ</h3><p class="mut">فَكِّرْ فِي الْمَعْنَى، ثُمَّ اضْغَطِ الْبِطَاقَةَ لِتَكْشِفَهُ.</p>${revealGrid(L.vocab)}`+nextBtn();bindReveal(L.vocab);return bindNext()}
  if(it.type==='vcards_old'){const L=RUN.lesson;box.innerHTML=`<h3>كَلِمَاتُ الدَّرْسِ الْجَدِيدَةُ</h3><div class="grid">${L.vocab.map(v=>`<div class="card"><div style="font-size:48px;text-align:center">${esc(v.pic||'📘')}</div><div class="big" style="font-size:calc(40px * var(--fs))">${esc(v.w)}</div><div class="row" style="justify-content:center">${sayBtn(v.w)}${sayBtn(v.ex,'المثال')}</div><p class="rd" style="font-size:20px">${words(v.mean)}</p><p class="rd mut" style="font-size:19px">${words(v.ex)}</p>${S.en&&v.en?`<p class="en">${esc(v.en)}</p>`:''}</div>`).join('')}</div>`+nextBtn();return bindNext()}
  if(it.type==='passage')return passage(box,it);
- if(it.type==='poll'){box.innerHTML=`<p class="rd" style="font-size:24px">${words(it.q)}</p><div class="opts">${it.opts.map((o,i)=>`<button class="opt" data-i="${i}">${esc(o)}</button>`).join('')}</div><p class="small mut">لا توجد إجابة خاطئة هنا.</p>`;
+ if(it.type==='poll'){box.innerHTML=`<p class="rd" style="font-size:24px">${qLine(it.q)}</p><div class="opts">${it.opts.map((o,i)=>`<button class="opt" data-i="${i}">${esc(o)}</button>`).join('')}</div><p class="small mut">لا توجد إجابة خاطئة هنا.</p>`;
   $$('.opt').forEach(b=>b.onclick=()=>{record(stage,null,it,it.opts[b.dataset.i]);if(it.teacher&&RUN.lesson)DB.polls.push({sid:S.uid,lesson:RUN.lesson.id,a:it.opts[b.dataset.i]}),save();advance()});return}
  if(it.type==='choice')return choice(box,it,stage,m);
  if(it.type==='order')return order(box,it,stage,m);
@@ -1917,7 +1919,7 @@ function choice(box,it,stage,m){
  box.innerHTML=`${it.ref?refBox(it.ref,false):''}${it.pic?`<div style="font-size:72px;text-align:center">${esc(it.pic)}</div>`:''}
  ${it.show?`<div class="rd" style="text-align:center;font-size:calc(${it.show.length<12?44:26}px * var(--fs))">${words(it.show)}</div>`:''}
  ${it.say?`<div class="row" style="justify-content:center;margin:6px 0">${sayBtn(it.say, it.show?'استمع':'استمع')}</div>`:''}
- <p class="rd" style="font-size:calc(22px * var(--fs));margin:.3em 0">${words(it.q)}${!it.say&&clipOf(akey(it.q))?' '+sayBtn(it.q,'السؤال'):''}</p>${enLine(it)}
+ <p class="rd" style="font-size:calc(22px * var(--fs));margin:.3em 0">${qLine(it.q)}</p>${enLine(it)}
  <div class="opts">${order.map(i=>`<button class="opt ${it.pics?'pic':''}" data-i="${i}">${esc(it.opts[i])}</button>`).join('')}</div>
  ${m=='check'?`<div class="row" style="margin-top:10px"><button class="idk" id="idk">لا أعرف</button></div>`:''}<div id="fb"></div>`;
  if(it.say&&!it.show&&RUN.i>0)setTimeout(()=>speak(it.say),250);
@@ -1935,7 +1937,7 @@ function order(box,it,stage,m){
   box.querySelectorAll('#pool .tile').forEach(b=>b.onclick=()=>{ans.push(pool.find(x=>x.i==b.dataset.i));draw()});
   box.querySelectorAll('#ans .tile').forEach(b=>b.onclick=()=>{ans.splice(+b.dataset.k,1);draw()});
   $('#chk').disabled=ans.length!==it.parts.length};
- box.innerHTML=`${it.ref?refBox(it.ref,false):''}${it.pic?`<div style="font-size:72px;text-align:center">${esc(it.pic)}</div>`:''}<p class="rd" style="font-size:calc(22px * var(--fs))">${words(it.q)}</p>${enLine(it)}${it.say?`<div class="row">${sayBtn(it.say)}</div>`:''}
+ box.innerHTML=`${it.ref?refBox(it.ref,false):''}${it.pic?`<div style="font-size:72px;text-align:center">${esc(it.pic)}</div>`:''}<p class="rd" style="font-size:calc(22px * var(--fs))">${qLine(it.q)}</p>${enLine(it)}${it.say?`<div class="row">${sayBtn(it.say)}</div>`:''}
  <div id="ans" class="tiles"></div><div id="pool" class="tiles" style="border-style:solid"></div>
  <div class="row"><button class="btn pri" id="chk" disabled>${m=='check'?'التالي':'تحقق'}</button></div><div id="fb"></div>`;
  draw();if(it.say&&RUN.i>0)setTimeout(()=>speak(it.say),250);
@@ -1951,7 +1953,7 @@ function dictErr(exp,got){const e=plain(exp),g=plain(got).trim();
  if(/ة$/.test(e)&&/ه$/.test(g))return 'التاء المربوطة (ة/ه)';if(/ة$/.test(e)&&/ت$/.test(g)||/ت$/.test(e)&&/[ةه]$/.test(g))return 'التاء المربوطة والمفتوحة';
  if(/[أإآءؤئ]/.test(e)&&e.replace(/[أإآ]/g,'ا')===g.replace(/[أإآ]/g,'ا'))return 'الهمزة';if(e.replace(/ى/g,'ي')===g.replace(/ى/g,'ي'))return 'الألف المقصورة';return 'حروف الكلمة'}
 function dict(box,it,stage,m){
- box.innerHTML=`<p class="rd" style="font-size:calc(22px * var(--fs))">${words(it.q)}</p>${enLine(it)}<div class="row">${sayBtn(it.say)} ${sayBtn(it.say,'ببطء').replace('data-say','data-slow="1" data-say')}</div>
+ box.innerHTML=`<p class="rd" style="font-size:calc(22px * var(--fs))">${qLine(it.q)}</p>${enLine(it)}<div class="row">${sayBtn(it.say)} ${sayBtn(it.say,'ببطء').replace('data-say','data-slow="1" data-say')}</div>
  <div><input id="dt" type="text" class="rd" dir="rtl" autocomplete="off" spellcheck="false" style="font-size:calc(28px * var(--fs));margin-top:10px">${kbHtml()}</div>
  <div class="row" style="margin-top:10px"><button class="btn pri" id="chk">${m=='check'?'التالي':'تحقق'}</button></div><div id="fb"></div>`;
  const ta=$('#dt');bindKb(ta);if(RUN.i>0)setTimeout(()=>speak(it.say),250);
@@ -1999,7 +2001,7 @@ function checkWriting(t,minW){
 }
 function selfCheck(crit){return `<fieldset class="card" style="margin-top:12px"><legend><b>أُقَيِّمُ نَفْسِي</b></legend>${crit.map((c,i)=>`<label style="font-weight:400"><input type="checkbox" class="sc" data-i="${i}"> ${esc(c)}</label>`).join('')}</fieldset>`}
 function writeTask(box,it,stage){
- box.innerHTML=`<p class="rd" style="font-size:calc(22px * var(--fs))">${words(it.q)}</p>
+ box.innerHTML=`<p class="rd" style="font-size:calc(22px * var(--fs))">${qLine(it.q)}</p>
  <div class="row small">${(it.starters||[]).map(s=>`<button class="btn sm" data-st="${esc(s)}">${esc(s)}</button>`).join('')}</div>
  <div><textarea id="wt" class="rd" rows="7" dir="rtl" spellcheck="false" placeholder="اكتب هنا…"></textarea>${kbHtml()}</div>
  <div class="row small"><span id="wc" class="pill">0 كلمة</span>${it.minWords?`<span class="mut">المطلوب ${it.minWords} كلمة على الأقل</span>`:''}</div>
@@ -2022,7 +2024,7 @@ function sendReview(o){const s=stu(S.uid);DB.reviews.push(Object.assign({id:'r'+
 
 /* ===== التسجيل الصوتي ===== */
 function recTask(box,it,stage){
- box.innerHTML=`${it.ref?refBox(it.ref,true):''}<p class="rd" style="font-size:calc(22px * var(--fs))">${words(it.q)}</p>
+ box.innerHTML=`${it.ref?refBox(it.ref,true):''}<p class="rd" style="font-size:calc(22px * var(--fs))">${qLine(it.q)}</p>
  <div class="row"><button class="btn acc" id="rs">⏺ سجّل</button><button class="btn" id="rx" disabled>⏹ أوقف</button><span id="rt" class="pill">0:00</span></div>
  <audio id="ra" controls hidden style="width:100%;margin-top:10px"></audio>
  <div id="rfall" class="notice" hidden style="margin-top:10px">لم يعمل الميكروفون. اسمح للموقع باستعماله، أو سجّل بتطبيق التسجيل في هاتفك، ثم ارفع الملف.
@@ -2044,7 +2046,7 @@ function recTask(box,it,stage){
 /* ===== الخط: نموذج متحرك + تتبّع + صورة من الورق ===== */
 function traceTask(box,it,stage){
  let g=0;const imgs={};
- box.innerHTML=`<p class="rd" style="font-size:calc(21px * var(--fs))">${words(it.q)}</p>
+ box.innerHTML=`<p class="rd" style="font-size:calc(21px * var(--fs))">${qLine(it.q)}</p>
  <div class="grid"><div class="card" id="nkm"></div>
  <div><div class="tabs">${it.glyphs.map((x,i)=>`<button data-g="${i}" aria-current="${i==0}" class="rd" style="font-size:22px">${x}</button>`).join('')}</div>
  <canvas id="cv" width="560" height="260" aria-label="مساحة الكتابة"></canvas>
@@ -3146,7 +3148,7 @@ function vDoc(){const d=DOCS.find(x=>x.id==S.arg)||DOCS[0];
  fetch('docs/'+d.id+'.html').then(r=>{if(!r.ok)throw 0;return r.text()}).then(h=>{if(S.view!=='doc'||S.arg!==d.id&&S.arg)return;$('#dBody').innerHTML=h;$('#dPrint').disabled=false;$('#dPrint').onclick=()=>printView({kind:'html',title:d.t,html:'<div class="docv">'+h.replace(/<button[^>]*dspk[^>]*>[^<]*<\/button>/g,'')+'</div>'})}).catch(()=>{$('#dBody').innerHTML='<p>تعذّر فتح الكراسة. تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p>'})}
 
 /* كراسة الأساسيات التفاعلية: basics.js */
-const BX=typeof AqraBasics==='function'?AqraBasics({S,$,$$,esc,words,sayBtn,shuffle,plain,now,stu,go,addLog,newRun,record,advance,nextBtn,bindNext,celebrate,speak,toast,kbHtml,bindKb,skill:k=>SKEY[k].n,render:()=>render(),run:()=>RUN,db:()=>DB,hasAudio:t=>!!clipOf(akey(t))||chainOK(t)}):null;
+const BX=typeof AqraBasics==='function'?AqraBasics({S,$,$$,esc,words,qLine,sayBtn,shuffle,plain,now,stu,go,addLog,newRun,record,advance,nextBtn,bindNext,celebrate,speak,toast,kbHtml,bindKb,skill:k=>SKEY[k].n,render:()=>render(),run:()=>RUN,db:()=>DB,hasAudio:t=>!!clipOf(akey(t))||chainOK(t)}):null;
 
 /* الواجهة اليومية ووضع المراجعة: daily.js وreview.js */
 const bindLessons=()=>{$$('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(b.dataset.lesson,b.dataset.ph));$$('[data-mm]').forEach(b=>b.onclick=()=>go('mmap',{arg:b.dataset.mm,mapShown:0}));$$('[data-wd]').forEach(b=>b.onclick=()=>go('words',{arg:b.dataset.wd}))};
