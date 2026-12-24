@@ -203,7 +203,7 @@ function AqraDaily(P){
 
  /* ---------- الصفحات الخمس ---------- */
  const NAV=[['home','home','اليوم'],['dpath','path','طريقي'],['dschool','school','دروس المدرسة'],['dsecs','grid','الأقسام'],['dme','me','تقدّمي']],TABV=NAV.map(x=>x[0]);
- const HIDE=['run','place','login','print','dfin'];
+ const HIDE=['run','place','login','print','dfin','ms','msdone'];
  function nav(){
   let n=$('#dnav');const show=S.role==='student'&&!HIDE.includes(S.view);
   if(!show){if(n)n.remove();document.body.classList.remove('hasnav');return}
@@ -230,13 +230,13 @@ function AqraDaily(P){
   const s=me(),d=s.d,done=doneToday(s)&&!!d.last,fin=over(s);
   const lv=done?d.last.lv:d.lv,n=done?d.last.day:Math.min(d.day,DAILY[lv].days.length),x=dayOf(lv,n),pic=x.rev?dayOf(lv,x.rev[0]+1).bk:x.bk,cur=done||fin?ORD.length:d.i;
   const more=!done&&fin&&d.lv<DAILY.length-1,rest=weekend()&&!done&&!fin&&!!d.last&&!d.i;
-  $('#app').innerHTML=`<h1 class="dh">أهلًا يا ${esc(s.name)}</h1>${feedback(s)}${week(s,done||fin)}
+  $('#app').innerHTML=`<h1 class="dh">أهلًا يا ${esc(s.name)}</h1>${feedback(s)}${P.ms()?.home(s)||''}${P.ms()&&s.place?'<h2 class="dwk">درس اليوم</h2>':''}${week(s,done||fin)}
    <div class="dtoday"><section class="dhero">${bankImgTag(pic,'dhi')}<div><span>${x.rev?'مراجعة الأسبوع':'الدرس '+ar(n)} · نحو ${ar(MINS)} دقيقة</span><h2 class="rd">${esc(titleOf(lv,n))}</h2>
    ${fin&&!done?`<b>أنهيت دروس هذا المستوى كلها. أحسنت!</b>${more?'<button class="btn dgo" id="dup">ابدأ المستوى التالي</button>':'<button class="btn dgo" id="dmore">تدرّب في الأقسام</button>'}`:done?`<b>أنهيت درس اليوم. نراك ${nextDay()}.</b><button class="btn dgo" id="dmore">أريد أن أتدرب أكثر</button>`:rest?`<b>اليوم عطلة. راجع قليلًا إن أحببت.</b><button class="btn dgo" id="drest">مراجعة قصيرة</button><button class="btn dgo dalt" id="dstart">ابدأ هذا الدرس الآن</button>`:`<button class="btn dgo" id="dstart">${d.i?'أكمل درس اليوم':'ابدأ درس اليوم'}</button>`}</div></section>
    <ol class="dsteps">${ORD.map((k,i)=>`<li class="${i<cur?'done':''}" style="--c:${SK[k][1]}"><span class="dicn">${ic(i<cur?'ok':k)}</span><b>${SK[k][0]}</b><small>${ar(SK[k][2])} د</small></li>`).join('')}</ol></div>
    <button class="btn dwide" id="dsch">${ic('school')}<span>دروس المدرسة<small>دروس الصف: قبل الحصة وبعدها</small></span></button>`;
   $('#drest')?.addEventListener('click',()=>restRun(s));$('#dstart')?.addEventListener('click',()=>start(s,d.lv,d.day));$('#dmore')?.addEventListener('click',()=>go('dsecs'));$('#dup')?.addEventListener('click',()=>{d.lv++;d.day=1;d.i=0;d.miss=[];d.done=null;save();go('home')});$('#dsch').onclick=()=>go('dschool');bindFeedback(s);
-  P.offline(assets(s));
+  P.ms()?.bind($('#app'));P.offline(assets(s));
  }
  function vPath(){
   const s=me(),d=s.d,L=lev(s).days,done=doneToday(s),X=[0,46,64,26,-34];let h=`<h1 class="dh">طريقي</h1><p>درس واحد كل يوم من الاثنين إلى الجمعة. السبت والأحد عطلة.</p>`;
@@ -308,13 +308,13 @@ function AqraDaily(P){
  function vMe(){
   const s=me(),d=s.d,n=Object.keys(d.hist).length&&DB().log.filter(l=>l.sid===s.id&&l.kind==='daily').length||0,st=P.streak(s),P1=Object.keys(NM).map(k=>[k,pctSkill(s,k)]),W=DB().reviews.filter(r=>r.sid===s.id&&['write','rec'].includes(r.kind)).length;
   $('#app').innerHTML=`<h1 class="dh">تقدّم ${esc(s.name)}</h1><div class="dstats"><div><b>${ar(n)}</b>دروس أنهيتها</div><div><b>${ar(st)}</b>${st===1?'يوم متتالٍ':'أيام متتالية'}</div><div><b>${ar(W)}</b>كتابات وتسجيلات</div></div>
-   <h2 class="dwk">أوسمتي</h2>${d.wk.length?`<div class="dbadges">${d.wk.map(w=>badge(w)).join('')}</div>`:'<p>تنال وسامًا حين تنهي دروس الأسبوع الخمسة.</p>'}
+   ${P.ms()?`<button class="btn dwide" id="dms">${ic('ok')}<span>مهاراتي وشهاداتي<small>ما أتقنته، وما بقي لكل شهادة</small></span></button>`:''}<h2 class="dwk">أوسمتي</h2>${d.wk.length?`<div class="dbadges">${d.wk.map(w=>badge(w)).join('')}</div>`:'<p>تنال وسامًا حين تنهي دروس الأسبوع الخمسة.</p>'}
    <h2 class="dwk">في دروس اليوم</h2>${P1.some(x=>x[1]!=null)?`<div class="dbars">${P1.map(([k,p])=>`<div style="--c:${SK[k][1]}"><span class="dicn">${ic(k)}</span><b>${NM[k]}</b><span class="dmeter"><i style="width:${p||0}%"></i></span><small>${p==null?'لم تبدأ':ar(p)+'٪'}</small></div>`).join('')}</div>`:'<p>تظهر هنا نتائجك بعد أول درس.</p>'}
    ${d.miss.length?`<p class="fb bad" style="margin-top:12px"><b>يعود إليك في الدرس القادم:</b> ${d.miss.map(m=>SK[m.k][0]).join('، ')}</p>`:''}
    ${s.measures.length?`<h2 class="dwk">كلمات أقرؤها في الدقيقة</h2>${P.chart(s.measures)}`:''}
    <h2 class="dwk">مستواي في كل مهارة</h2>${P.strands.map(x=>P.skillRow(s,x)).join('')}<p class="small mut">من ١ إلى ٧. يرتفع حين تتقن خطوة، أو حين يرفعه معلمك.</p>
    <button class="btn dwide" id="dtree">${ic('star')}<span>شجرتي<small>ما أستطيعه وما أتعلمه</small></span></button>`;
-  $('#dtree').onclick=()=>go('tree');
+  $('#dtree').onclick=()=>go('tree');$('#dms')?.addEventListener('click',()=>go('msme'));
  }
  function vFin(){const s=me(),f=D().fin;if(!f)return go('home');const x=dayOf(f.lv,f.day),pic=x.rev?dayOf(f.lv,x.rev[0]+1).bk:x.bk;
   $('#app').innerHTML=`<div class="drun">${f.wk?badge(f.wk,1):bankImgTag(pic)}<h1 class="dh">أحسنت يا ${esc(s.name)}</h1><p>${f.wk?'أنهيت أسبوعًا كاملًا، وهذا وسامك.':'أنهيت درس اليوم، وتدربت على المهارات كلها.'}</p>${s.d.miss.length?`<p class="fb bad"><b>نعود في الدرس القادم إلى:</b> ${s.d.miss.map(m=>SK[m.k][0]).join('، ')}</p>`:''}<button class="btn pri dgo" id="dh">إلى صفحتي</button><button class="btn dwide" id="dm">أريد أن أتدرب أكثر</button></div>`;
@@ -357,5 +357,6 @@ function AqraDaily(P){
 
  return {items:ITEMS,bankRun,nav,route,norm,refText,slice,playSlice,rated,placeScreens,placeDone,placeEnd,tDaily,termOf,TERM,run:vRunDaily,init,clipOf,bkImg,qOf,
   views:{home:vToday,dpath:vPath,dschool:vSchool,dsecs:vSecs,dsec:vSec,dme:vMe,dfin:vFin,dmine:vMine,dgloss:vGloss},
+  words3:()=>DAILY.map((L,l)=>[l+1,L.days.flatMap(d=>d.rev?[]:d.w.map(w=>{const x=wordOf(d,w);return {w:x.w,mean:x.mean}}))]),
   sample:()=>DAILY.flatMap((L,l)=>L.days.flatMap((d,n)=>d.rev?[]:d.w.map(w=>Object.assign({at:`${L.s}، الدرس ${ar(n+1)}`},wordOf(d,w)))))};
 }
