@@ -17,11 +17,15 @@ function MSCore(O){
  const pools={};
  function norm(k,it,lvl,g){const o={...it,sk:k.id,lvl};if(o.k==='t')o.tgt=k.tgt;o.id=k.id+'.'+hash([o.k,o.q,o.say||'',o.show||'',o.pic||'',(o.opts||o.parts||[]).join('|'),g||''].join('~'));return o}
  function bankItems(k){const Q=O.bankQ||{},T=O.texts||[],out=[];
-  const add=(i,q,x)=>{const o=[q.opts[q.a],...q.opts.filter((_,j)=>j!==q.a)],b=T[i];out.push(norm(k,{k:'c',asp:k.basp,q:q.q,opts:o,...x},b.think))};
-  const para=(i,q)=>T[i].paras[q.p||0];
-  if(k.bank==='listen')Object.keys(Q).forEach(i=>(Q[i].listen||[]).forEach(q=>{const c=O.clip(+i,q.p||0);if(c)add(+i,q,{k:'h',clip:c,n:q.p?1:0})}));
-  else if(k.bank==='detail')Object.keys(Q).forEach(i=>Q[i].read.forEach(q=>{if(q.k==='detail')add(+i,q,{show:para(i,q),long:1,n:q.p?1:0})}));
-  else if(Array.isArray(k.bank))k.bank.forEach(r=>{const [i,j]=r.split('.').map(Number),q=Q[i]?.read[j];if(q)add(i,q,{show:k.whole?T[i].paras.join(' '):para(i,q),long:1,n:1})});
+  /* الفقرة في بعض النصوص سطر قصير لا يكفي للجواب: نوسّعها بجاراتها حتى تبلغ min كلمة. والسؤال الذي لا فقرة له سؤال عن النص كله. */
+  const len=(i,a,b)=>T[i].paras.slice(a,b+1).join(' ').trim().split(/\s+/).length;
+  const span=(i,p,min,lo=0,hi=T[i].paras.length-1)=>{let a=p,b=p;for(let f=1;len(i,a,b)<min&&(a>lo||b<hi);f^=1)if(f?b<hi:a<=lo)b++;else a--;return [a,b]};
+  /* رقم البند يُحسب من فقرته وحدها كما كان، فلا يضيع سجل ما رآه الطالب */
+  const add=(i,q,x,show)=>{const o=[q.opts[q.a],...q.opts.filter((_,j)=>j!==q.a)],b=T[i],it=norm(k,{k:'c',asp:k.basp,q:q.q,opts:o,...x},b.think);if(show)it.show=show;out.push(it)};
+  const read=(i,q,n)=>{const P=T[i].paras,[a,b]=k.whole||q.p==null?[0,P.length-1]:span(i,q.p,30);add(i,q,{show:k.whole?P.join(' '):P[q.p||0],long:1,n},P.slice(a,b+1).join(' '))};
+  if(k.bank==='listen')Object.keys(Q).forEach(i=>(Q[i].listen||[]).forEach(q=>{const p=q.p||0,c=O.clip(+i,...span(+i,p,30,...(Q[i].clip&&p>=Q[i].clip[0]&&p<=Q[i].clip[1]?Q[i].clip:[])));if(c)add(+i,q,{k:'h',clip:c,n:q.p?1:0})}));
+  else if(k.bank==='detail')Object.keys(Q).forEach(i=>Q[i].read.forEach(q=>{if(q.k==='detail')read(+i,q,q.p?1:0)}));
+  else if(Array.isArray(k.bank))k.bank.forEach(r=>{const [i,j]=r.split('.').map(Number),q=Q[i]?.read[j];if(q)read(i,q,1)});
   return out}
  function dailyItems(k){const out=[];(O.words||[]).forEach(([lvl,W])=>W.forEach((w,i)=>{const o=[1,2,3,4,5].map(d=>W[(i+d)%W.length]).filter(x=>x.mean!==w.mean&&x.w!==w.w).slice(0,2);if(o.length<2)return;const rev=i%3===2;
    out.push(norm(k,rev?{k:'c',asp:'من المعنى',q:'أَيُّ كَلِمَةٍ لَهَا هَذَا الْمَعْنَى؟',en:'Which word has this meaning?',show:w.mean,opts:[w.w,...o.map(x=>x.w)],n:1}:{k:'c',asp:'من الكلمة',q:'مَا مَعْنَى الْكَلِمَةِ؟',en:'What does the word mean?',show:w.w,opts:[w.mean,...o.map(x=>x.mean)]},lvl))}));return out}
@@ -181,7 +185,7 @@ if(typeof module!=='undefined')module.exports={MSCore,MS_RULE};
 /* ================= الشاشات ================= */
 function AqraMastery(P){
  const {S,$,$$,esc,words,now,stu,go,save,toast,modal,render,speak,ar}=P,W=P.works,DAY=864e5;
- const C=MSCore({skills:MSK,probe:MS_PROBE,bankQ:typeof BANK_Q==='undefined'?{}:BANK_Q,texts:FLU_BANK,words:P.daily.words3(),clip:(i,p)=>P.daily.clipOf(i,p,p),hasAudio:t=>P.hasAudio(t),mastery:()=>P.db().settings.mastery,samples:(sid,sk)=>W.list(sid,{skill:sk})});
+ const C=MSCore({skills:MSK,probe:MS_PROBE,bankQ:typeof BANK_Q==='undefined'?{}:BANK_Q,texts:FLU_BANK,words:P.daily.words3(),clip:(i,a,b)=>P.daily.clipOf(i,a,b),hasAudio:t=>P.hasAudio(t),mastery:()=>P.db().settings.mastery,samples:(sid,sk)=>W.list(sid,{skill:sk})});
  const K=C.BY,nm=id=>K[id]?.n||id,fmt=t=>P.fmtDate(t);
  const D=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
  const TN={place:'سبر البداية',probe:'سبر قصير',verify:'تحقق',lesson:'أداء مستقل في الدرس',final:'التقويم النهائي',review:'مراجعة مؤجلة',teacher:'قرار المعلم'};
