@@ -42,7 +42,7 @@ function AqraDaily(P){
   const m=/^§(\d+):(\d+)-(\d+)$/.exec(ref);if(!m)return Promise.resolve();
   const [i,a,b]=m.slice(1).map(Number),T=BANK_T[i],id=++tick,s=Math.max(0,T[2*a]/100-.05),e=Math.max(T[2*b+1]/100+.07,s+.3);
   return new Promise(res=>{
-   const x=new Audio(`media/bank/bk${i}.mp3`);x.preload='auto';x.playbackRate=slow?.8:1;P.setAudio(x);
+   const x=new Audio(`media/bank/bk${i}.mp3`);x.preload='auto';x.playbackRate=slow?.6:1;P.setAudio(x);
    const end=()=>{clearInterval(tm);els&&els.forEach(w=>w.classList.remove('on'));res()};let tm=0;
    x.onerror=()=>{end();toast('الصوت غير متاح الآن. تأكد من الإنترنت.')};x.onended=end;
    const run=()=>{if(id!==tick||P.getAudio()!==x)return res();x.currentTime=s;x.play().then(()=>P.sndState('ok')).catch(()=>end());
