@@ -28,17 +28,22 @@ function AqraWorks(P){
   clear:['مسموع وواضح','بعض الكلمات غير واضح','يصعب فهمه'],flow:['متصلة، والوقف في مكانه','متقطعة أحيانًا','كلمة كلمة'],answer:['أجاب عن المطلوب','أجاب عن بعضه','لم يجب'],fus:['بالفصحى','فيها كلمات عامية','بالعامية'],sent:['جمل كاملة ومترابطة','جمل قصيرة أو ناقصة','كلمات متفرقة'],_:['تحقّق','تحقّق بعضه','لم يتحقق']};
  const CRIT={dots:'النقط: عددها ومكانها',shape:'شكل الحرف في موضعه',join:'وصل الحروف وفصلها',line:'الكتابة على السطر',space:'التناسب والمسافات',clear:'وضوح الصوت',flow:'الطلاقة والوقف',answer:'الإجابة عن المطلوب',fus:'الفصحى',sent:'بناء الجمل'};
  const TIP={shape:'انظر إلى شكل الحرف في هذا الموضع، ثم اكتبه مرة أخرى.',join:'صل الحروف التي تتصل، وارفع القلم بعد: ا د ذ ر ز و.',line:'اجعل الكلمات كلها على السطر.',space:'اترك مسافة بين الكلمة والكلمة، ولا تترك مسافة داخل الكلمة.',clear:'اقترب من الميكروفون، وارفع صوتك قليلًا.',flow:'اقرأ الجملة متصلة، وقف عند النقطة.',answer:'أجب عن السؤال نفسه.',fus:'قل الجملة بالفصحى.',sent:'اجعل كلامك في جمل كاملة.'};
- const SKILL={hw_ba:{t:'نقطة الباء',crit:[],w:'النقطة'},hw_join:{t:'وصل الحروف وفصلها',crit:['join','shape']},hw_line:{t:'السطر والمسافات',crit:['line','space']},
+ const SKILL={hw_ba:{t:'نقطة الباء',crit:['shape'],w:'النقطة'},hw_join:{t:'وصل الحروف وفصلها',crit:['join','shape']},hw_line:{t:'السطر والمسافات',crit:['line','space']},
   rd_mad:{t:'الحركة القصيرة وحرف المد',crit:[]},rd_word:{t:'قراءة كلمات جديدة',crit:[]},rd_flu:{t:'طلاقة القراءة',crit:['flow']},sp_talk:{t:'التحدث',crit:['answer','fus','sent']}};
  const critOf=w=>{const c=SKILL[w.skill]?.crit||w.crit;return c&&c.length||SKILL[w.skill]?c:w.k==='hw'?['shape','dots','join','line']:['clear','answer']};
  const critName=k=>CRIT[k]||k,levels=k=>LV[k]||LV._;
  const titleOf=w=>w.title||SKILL[w.skill]?.t||(w.k==='hw'?'عينة خط':'تسجيل صوت');
  /* كلمات بديلة فيها الباء في الموضع نفسه: الأول، والوسط، والآخر */
- const BA=[['بَيْت','بَاب','بِنْت','بَدْر','بَحْر'],['حَبْل','لَبَن','صَبْر','خُبْز','جَبَل'],['شَرَاب','تُرَاب','حِسَاب','كَلْب','كِتَاب']];
+ const BA=[['بَيْت','بَاب','بِنْت','بَدْر','بَحْر','بَرْد','بُسْتَان'],['حَبْل','لَبَن','صَبْر','خُبْز','جَبَل','سَبْت','قَبْل'],['شَرَاب','تُرَاب','حِسَاب','كَلْب','كِتَاب','ذَهَب','حَلِيب']];
  const place=w=>{const p=plain(w);return p.startsWith('ب')?0:p.endsWith('ب')?2:1};
- function nextWords(w,wrong){if(!wrong.length)return w.words||[];if(w.skill!=='hw_ba')return wrong;
+ /* في الخط نعطي كلمات جديدة، حتى لا ينسخ الطالب الكلمة نفسها. low: معيار في الشكل أو الوصل لم يتحقق، فتتبدل الكلمات كلها */
+ function nextWords(w,wrong,low){if(low&&w.k==='hw'&&!wrong.length)wrong=w.words||[];if(!wrong.length)return w.words||[];if(w.skill!=='hw_ba'){if(w.k!=='hw')return wrong;
+   const m=typeof MSK==='undefined'?null:MSK.find(k=>k.smp?.id===w.skill)?.smp,old=new Set(W().filter(x=>x.sid===w.sid&&x.skill===w.skill).flatMap(x=>x.words||[]).map(plain)),L=(m?.sets||[]).flat().filter(x=>typeof x==='string'&&!old.has(plain(x)));
+   return L.length>=wrong.length?L.slice(0,wrong.length):wrong}
   const used=new Set(W().filter(x=>x.sid===w.sid&&x.skill===w.skill).flatMap(x=>x.words||[]).map(plain));
-  return wrong.map(x=>{const L=BA[place(x)],y=L.find(z=>!used.has(plain(z)))||L.find(z=>plain(z)!==plain(x));used.add(plain(y));return y})}
+  /* إن نفدت الكلمات الجديدة أعدنا كلمة قديمة، ولا تتكرر كلمة في العينة الواحدة */
+  const pick=new Set((w.words||[]).map(plain));
+  return wrong.map(x=>{const L=BA[place(x)],y=L.find(z=>!used.has(plain(z))&&!pick.has(plain(z)))||L.find(z=>!pick.has(plain(z)))||x;pick.add(plain(y));return y})}
 
  /* ---------- الحالات ---------- */
  const ST={local:['محفوظ على هذا الجهاز',''],wait:['بانتظار الاتصال','warn'],sending:['جارٍ الرفع','warn'],fail:['تعذّر الإرسال','bad'],lost:['الملف غير موجود على هذا الجهاز','bad'],sent:['وصل إلى صندوق المعلم','ok'],done:['تمت المراجعة','ok']};
@@ -225,8 +230,8 @@ function AqraWorks(P){
   $('#app').innerHTML=`<h1 class="dh">أعمالي عند المعلم</h1><p class="mut">${cloud()?'هنا كل خط أو تسجيل أرسلته، وأين وصل، وماذا قال معلمك.':'أعمالك محفوظة على هذا الجهاز وحده. يراها معلمك إذا فتح الموقع من هذا الجهاز.'}</p><div class="wgrid">${L.slice(0,40).map(w=>card(w,s,`<div class="row"><button class="btn" data-wre="${esc(w.id)}" ${['wait','fail'].includes(state(w))?'':'hidden'}>أعد الإرسال الآن</button>${['back','weak'].includes(w.st)&&last(s.id,w)||w.up==='lost'?`<button class="btn pri" data-again="${esc(w.id)}">أعد المحاولة</button>`:''}</div>`)).join('')||'<p>لم ترسل عملًا بعد.</p>'}</div><button class="btn" id="wbk">رجوع</button>`;
   fill();$$('[data-wre]').forEach(b=>b.onclick=()=>flush());$$('[data-again]').forEach(b=>b.onclick=()=>again(b.dataset.again));$('#wbk').onclick=()=>P.go('home')
   if(!S.asT){const n=fresh(s).map(w=>w.id);if(n.length){s.wseen=[...seenOf(s),...n].slice(-80);save()}}}
- function again(id){const w=W().find(x=>x.id===id);if(!w)return;const words=w.rv?.next?.length?w.rv.next:w.words,ba=w.skill==='hw_ba';
-  P.newRun({kind:'work',title:titleOf(w),screens:[{it:{type:w.k==='hw'?'hw':'voice',q:ba&&w.rv?.next?.length?'اكتب هذه الكلمات الجديدة. انتبه إلى نقطة الباء.':w.q,words,text:w.text,skill:w.skill,task:w.task,crit:w.crit,title:w.title,from:w.id,mute:w.k==='rec'&&!!w.skill},stage:'task'}],end:()=>P.go('works')})}
+ function again(id){const w=W().find(x=>x.id===id);if(!w)return;const words=w.rv?.next?.length?w.rv.next:w.words,ba=w.skill==='hw_ba',neu=w.k==='hw'&&w.rv?.next?.length&&w.rv.next.some(x=>!(w.words||[]).includes(x)),low=k=>w.rv?.crit?.some(c=>c.k===k&&(c.v===0||c.v===1));
+  P.newRun({kind:'work',title:titleOf(w),screens:[{it:{type:w.k==='hw'?'hw':'voice',q:neu?'اكتب هذه الكلمات الجديدة.'+(ba&&w.rv.words?.some(x=>x.ok===false)?' انتبه إلى نقطة الباء.':low('shape')?' انتبه إلى شكل الحرف في موضعه.':low('join')?' انتبه إلى وصل الحروف وفصلها.':''):w.q,words,text:w.text,skill:w.skill,task:w.task,crit:w.crit,title:w.title,from:w.id,mute:w.k==='rec'&&!!w.skill},stage:'task'}],end:()=>P.go('works')})}
  /* عينة واحدة خارج الدرس */
  const task=(it,end)=>P.newRun({kind:'work',title:it.title||'',screens:[{it,stage:'task'}],end:end||(()=>P.go('works'))});
  /* تنبيه في صفحة اليوم */
@@ -270,8 +275,8 @@ function AqraWorks(P){
   fill(el);const q=x=>el.querySelector(x),qq=x=>[...el.querySelectorAll(x)];
   if(r&&!write)qq('[data-end=ok]').forEach(b=>b.remove());
   const wrong=()=>st.w.filter(x=>x.ok===false).map(x=>x.w),cpm=()=>{const n=st.end+1,b=[...st.bad].filter(i=>i<=st.end).length,d=w.info?.dur||60;return {read:n,wrong:b,dur:d,wcpm:Math.round((n-b)*60/d)}};
-  const tips=()=>{const B=wrong(),o=[];if(B.length)o.push(w.skill==='hw_ba'?`ضع نقطة واحدة تحت الباء في: ${B.join('، ')}.`:w.k==='hw'?`أعد كتابة: ${B.join('، ')}.`:`أعد قراءة: ${B.join('، ')}.`);crit.forEach((k,i)=>{const v=st.c[k];if(v===0||v===1)o.push(TIP[k]||`انتبه إلى: ${critName(k)}.`)});
-   if(st.w.length&&st.w.every(x=>x.ok===true)||crit.length&&crit.every(k=>st.c[k]===2||st.c[k]==='na'))o.push(w?.k==='hw'?'أحسنت. كتابتك صحيحة في هذه الكلمات.':w?'أحسنت. قراءتك صحيحة وواضحة.':'أحسنت. كتابتك واضحة.');if(w)o.push(w.k==='hw'?'الصورة غير واضحة. صوّر الورقة من فوق وفي ضوء جيد.':'لم أسمعك جيدًا. سجّل مرة أخرى في مكان هادئ.');return o};
+  const tips=()=>{const B=wrong(),o=[];if(B.length)o.push(w.skill==='hw_ba'?`ضع نقطة واحدة تحت الباء في: ${B.join('، ')}.`:w.k==='hw'?`انظر إلى خطئك في: ${B.join('، ')}.`:`أعد قراءة: ${B.join('، ')}.`);crit.forEach((k,i)=>{const v=st.c[k];if(v===0||v===1)o.push(TIP[k]||`انتبه إلى: ${critName(k)}.`)});
+   if(!B.length&&!crit.some(k=>st.c[k]===0||st.c[k]===1)&&(st.w.length&&st.w.every(x=>x.ok===true)||crit.length&&crit.every(k=>st.c[k]===2||st.c[k]==='na')))o.push(w?.k==='hw'?'أحسنت. كتابتك صحيحة في هذه الكلمات.':w?'أحسنت. قراءتك صحيحة وواضحة.':'أحسنت. كتابتك واضحة.');if(w)o.push(w.k==='hw'?'الصورة غير واضحة. صوّر الورقة من فوق وفي ضوء جيد.':'لم أسمعك جيدًا. سجّل مرة أخرى في مكان هادئ.');return o};
   const sug=()=>wrong().length||crit.some(k=>st.c[k]===0)?'back':st.w.every(x=>x.ok===true)&&crit.every(k=>st.c[k]===2||st.c[k]==='na')&&(st.w.length||crit.length)?'ok':'';
   const draw=()=>{qq('[data-j]').forEach(b=>{const v=st.w[b.dataset.j].ok,x=b.dataset.v;b.setAttribute('aria-pressed',x==='1'?v===true:x==='0'?v===false:v==='?')});qq('[data-c]').forEach(b=>b.setAttribute('aria-pressed',String(st.c[crit[b.dataset.c]])===b.dataset.v));
    qq('.wf').forEach((e,i)=>{e.classList.toggle('n',st.bad.has(i));e.classList.toggle('off',i>st.end)});if(flu){const x=cpm();q('#wcpm').textContent=`${P.ar(x.wcpm)} كلمة صحيحة في الدقيقة، والأخطاء ${P.ar(x.wrong)}`}
@@ -281,7 +286,7 @@ function AqraWorks(P){
   let sure='';qq('[data-end]').forEach(b=>b.onclick=()=>{const e=b.dataset.end,err=t=>{q('#werr').textContent=t},noteV=q('#wnote').value.trim();
    if(e==='ok'){if(st.w.some(x=>x.ok===null||x.ok==='?')||crit.some(k=>st.c[k]===undefined))return err('احكم على كل كلمة وكل معيار قبل الاعتماد.');if(sug()==='back'&&sure!=='ok'){sure='ok';return err('سجّلت خطأ في هذه العينة. إن أردت اعتمادها مع ذلك فاضغط «اعتمد» مرة أخرى.')}}
    if(e==='back'&&!noteV)return err('اكتب للطالب ملاحظة قصيرة، أو اختر واحدة من الجمل الجاهزة.');
-   qq('[data-end]').forEach(x=>x.disabled=true);if(w){const B=wrong();review(w,e,{words:st.w.map(x=>({w:x.w,ok:x.ok==='?'?null:x.ok})),crit:crit.filter(k=>st.c[k]!==undefined).map(k=>({k,v:st.c[k]})),note:noteV||(e==='weak'?'لم تتضح العينة. أرسلها مرة أخرى.':''),next:e==='back'?nextWords(w,B):e==='weak'?w.words:[],...(flu?cpm():{})})}
+   qq('[data-end]').forEach(x=>x.disabled=true);if(w){const B=wrong();review(w,e,{words:st.w.map(x=>({w:x.w,ok:x.ok==='?'?null:x.ok})),crit:crit.filter(k=>st.c[k]!==undefined).map(k=>({k,v:st.c[k]})),note:noteV||(e==='weak'?'لم تتضح العينة. أرسلها مرة أخرى.':''),next:e==='back'?nextWords(w,B,crit.some(k=>st.c[k]===0||st.c[k]===1)):e==='weak'?w.words:[],...(flu?cpm():{})})}
    else old(r,e,crit,st,noteV);toast(e==='ok'?'اعتمدتَ العمل.':'أُعيد العمل إلى الطالب مع ملاحظتك.');next()})}
  function review(w,st,rv){const s=stu(w.sid);w.st=st;w.rv={...rv,at:now(),by:S.guest?'تجربة':''};if(cloud())w.rup=1;
   if(w.step&&P.step(w.step)){if(st==='ok')P.master(s,P.step(w.step));else s.pending=s.pending.filter(x=>x!==w.step)}
@@ -334,7 +339,7 @@ function AqraWorks(P){
  document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)modal('<h3>أين يُحفظ العمل؟</h3><p>'+MODE[b.dataset.mode][1]+'</p>'+(CL()?'<p>إذا دخلت بحساب مركزي ظهرت هنا كلمة «محفوظ»، ووصل العمل إلى كل جهاز تدخل منه.</p>':''))});
 
  /* ---------- التشغيل ---------- */
- const idle=()=>!$('#dlg')?.open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!P.run()&&!$$('#wcur [aria-pressed=true]').length&&!$$('[data-note]').some(x=>x.value)&&!$$('audio').some(a=>!a.paused);
+ const idle=()=>!$('#dlg')?.open&&!$('#app details[open]:not(.card) form')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!P.run()&&!$$('#wcur [aria-pressed=true]').length&&!$$('[data-note]').some(x=>x.value)&&!$$('audio').some(a=>!a.paused);
  async function sync(all){await rescue();await flush();const n=await pull(all);await pushAwards();if(n&&idle()&&(['home','works','parent'].includes(S.view)||S.view==='teacher'&&['class','review'].includes(S.tab)))P.render();return n}
  setInterval(()=>{if(!cloud()||document.hidden||S.asT)return;flush();if(now()-lastPull>(S.role==='teacher'?PULL:5*PULL))sync()},15e3);
  addEventListener('online',()=>flush());
