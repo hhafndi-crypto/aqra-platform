@@ -163,7 +163,7 @@ function AqraDaily(P){
    const send=()=>{const r=R();if(s&&!r.preview)P.sendReview({kind:'write',q:it.q,ans:ta.value.trim(),crit:CW,self:[]});try{localStorage.removeItem(key)}catch(e){}P.record(stage,null,{type:'poll'},ta.value);P.advance()};
    $('#dsend').onclick=()=>{const t=ta.value.trim(),c=P.checkWriting(t,it.min);if(checked)return send();
     if(c.n<it.min){$('#fb').innerHTML=`<div class="fb bad">اكتب أكثر: المطلوب ${cnt(it.min,'كلمة','كلمتان','كلمات','كلمة')} على الأقل.</div>`;return ta.focus()}
-    checked=true;const I=c.issues.slice(0,3);$('#fb').innerHTML=I.length?`<div class="fb bad"><b>انظر إلى هذا، ثم صحّح ما تراه:</b><ul>${I.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:`<div class="fb ok"><b>أحسنت!</b> كتابتك جاهزة.</div>`;$('#dsend').textContent=I.length?'أرسلها كما هي':'أرسل إلى المعلم'};
+    checked=true;const I=c.issues.slice(0,3);$('#fb').innerHTML=I.length?`<div class="fb bad"><b>انظر إلى هذا، ثم صحّح ما تراه:</b><ul>${I.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:`<div class="fb"><b>انتهى الفحص السريع.</b> أرسل كتابتك إلى معلمك ليقرأها ويصححها.</div>`;$('#dsend').textContent=I.length?'أرسلها كما هي':'أرسل إلى المعلم'};
    $('#skip').onclick=()=>{(R().skipped=R().skipped||{})[stage]=1;P.advance()}},
   drec(box,it,stage){
    box.innerHTML=`${it.bk!=null?bankImgTag(it.bk):''}<p class="rd dq">${words(it.q)}</p><div class="row">${sayBtn(it.q,'السؤال')}</div><div class="dear"><button class="btn acc" id="drb">${ic('speak')} سجّل صوتي</button><span class="pill" id="drt" hidden></span></div><audio id="dra" controls hidden></audio><p class="fb bad" id="drf" hidden></p>
