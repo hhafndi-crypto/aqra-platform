@@ -95,3 +95,7 @@ test('محاكاة 60 طالبًا مدة 80 يومًا: لا توقف ولا د
   for(const k of c.MSK){const x=M.cert(s,k.id,now);if(x.ready){certs++;const L=M.M(s).ev[k.id]||[];if(k.only!=='smp')A.ok(L.some(e=>e.t==='final'&&!e.help&&e.s/e.m>=.8&&e.m>=5),k.id)}}
   if(idle>60)stuck++}
  console.log('   شهادات:',certs,'طلاب بلا عمل أكثر الأيام:',stuck);A.ok(certs>60);A.ok(stuck<20)});
+
+test('كل سؤال عن نص يظهر معه ما يكفي للجواب',()=>{const M=core({clip:(i,a,b)=>[i,a,b]}),wc=t=>t.trim().split(/\s+/).length,T=c.FLU_BANK;
+ for(const id of ['ctx','inf','lit','main'])for(const i of M.pool(id).filter(x=>x.long)){const whole=T.some(t=>t.paras.join(' ')===i.show);A.ok(whole||wc(i.show)>=30,id+' نص قصير: '+i.q+' ← '+i.show)}
+ for(const i of M.pool('lis')){const [t,a,b]=i.clip,all=T[t].paras,q=c.BANK_Q[t].listen.find(x=>x.q===i.q);A.ok(q.p>=a&&q.p<=b,'المقطع لا يحوي الجواب: '+i.q);A.ok(b-a===all.length-1||wc(all.slice(a,b+1).join(' '))>=25,i.q)}});
