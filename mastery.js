@@ -365,7 +365,9 @@ function AqraMastery(P){
   if(S.role==='student'&&!S.asT&&!(s.cseen||[]).includes(a.id)){s.cseen=[...(s.cseen||[]),a.id];save()}
   $('#app').innerHTML=`<div class="row noprint" style="justify-content:space-between"><button class="btn" id="cb">رجوع</button><div class="row"><button class="btn pri" id="cpdf" disabled>نزّل الشهادة PDF</button><button class="btn" id="cprt" disabled>اطبع</button></div></div><div class="mspaper" id="cpv"><p class="mut">تُجهَّز الشهادة…</p></div>`;
   $('#cb').onclick=()=>go(S.role==='teacher'?'teacher':S.role==='parent'?'parent':'msme');
-  paint(a,s.name).then(c=>{if(!$('#cpv'))return;const i=new Image();i.alt=`شهادة إتقان: ${s.name}، ${a.title}، ${fmt(a.on)}، رقم الدليل ${a.ev}`;i.src=c.toDataURL('image/jpeg',.92);$('#cpv').replaceChildren(i);$('#cpdf').disabled=$('#cprt').disabled=false;
+  /* الأسماء لا تُرفع إلى الخادم. فإن لم يُكتب الاسم على هذا الجهاز نترك مكانه خاليًا */
+  const none=P.cloudOn()&&/^(صديقي|الطالب \S+)$/.test(s.name);if(none&&S.role==='student')P.askName();
+  paint(a,none?'....................':s.name).then(c=>{if(!$('#cpv'))return;const i=new Image();i.alt=`شهادة إتقان: ${s.name}، ${a.title}، ${fmt(a.on)}، رقم الدليل ${a.ev}`;i.src=c.toDataURL('image/jpeg',.92);$('#cpv').replaceChildren(i);$('#cpdf').disabled=$('#cprt').disabled=false;
    $('#cpdf').onclick=async()=>{const l=document.createElement('a');l.href=URL.createObjectURL(await pdf(c));l.download=`شهادة-${s.name}-${nm(a.skill)}.pdf`.replace(/[^\u0600-\u06FF\w.-]+/g,'-');document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4)};$('#cprt').onclick=()=>window.print()})}
 
  /* ---------- المعلم ---------- */

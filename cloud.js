@@ -16,7 +16,7 @@ function AqraCloud(P){
 
  /* ---------- تحميل المكتبة عند الحاجة فقط ---------- */
  let sdkP=null;
- const sdk=()=>sdkP||(sdkP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/firebase-lite.js?v=20261225';s.onload=ok;s.onerror=()=>{sdkP=null;s.remove();no({code:'unavailable'})};document.head.append(s)}).then(()=>{
+ const sdk=()=>sdkP||(sdkP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/firebase-lite.js?v=20261225a';s.onload=ok;s.onerror=()=>{sdkP=null;s.remove();no({code:'unavailable'})};document.head.append(s)}).then(()=>{
   F=FB;const app=F.initializeApp(C.config),opt={persistence:[F.indexedDBLocalPersistence,F.browserLocalPersistence,F.browserSessionPersistence]};
   auth=F.initializeAuth(app,opt);auth2=F.initializeAuth(F.initializeApp(C.config,'mk'),{persistence:F.inMemoryPersistence});fs=F.getFirestore(app);
   if(C.emulator){F.connectAuthEmulator(auth,C.emulator.auth,{disableWarnings:true});F.connectAuthEmulator(auth2,C.emulator.auth,{disableWarnings:true});F.connectFirestoreEmulator(fs,...C.emulator.fs)}
@@ -323,7 +323,7 @@ function AqraCloud(P){
   else if(S.tab==='lessons'&&!admin()){$('#lf2')?.closest('details').remove();$$('[data-ltm],[data-ldel]').forEach(x=>x.disabled=true)}
   else if(S.tab==='daily'&&!admin())$$('[data-dl],[data-dd]').forEach(x=>x.disabled=true);
   else if(S.tab==='map'&&!admin()){$('#mst').disabled=true;$('#msts').remove()}}
- return {get on(){return on},get admin(){return admin()},pending,resume,login,leave,save,chip,before,after,restore,push,pull,
+ return {askName,get on(){return on},get admin(){return admin()},pending,resume,login,leave,save,chip,before,after,restore,push,pull,
   work:{get F(){return F},fs:()=>fs,D,me:()=>me,offline,cache:()=>writeCache(),ready:async()=>{await sdk();await auth.authStateReady();if(!me||!auth.currentUser||auth.currentUser.uid!==me.uid)throw {code:'signed-out'}}},
   _:{merge3,get me(){return me},get B(){return B},changes:()=>changes(),names:()=>names}};
 }
