@@ -343,8 +343,8 @@ function AqraDaily(P){
     <td>${on?`<select data-dd="${s.id}" aria-label="درس ${esc(s.name)}">${DAILY[d.lv].days.map((x,i)=>`<option value="${i+1}" ${d.day===i+1?'selected':''}>${ar(i+1)}: ${esc(plain(titleOf(d.lv,i+1)))}</option>`).join('')}${over(s)?`<option value="${d.day}" selected>أنهى المستوى</option>`:''}</select>`:''}</td><td>${!on?'':doneToday(s)?'<span class="pill ok">أنهى الدرس</span>':d.i?`<span class="pill warn">وصل إلى ${SK[ORD[d.i]][0]}</span>`:'<span class="mut">لم يبدأ</span>'}</td><td>${d.miss.map(m=>SK[m.k][0]).join('، ')}</td><td><button class="btn sm" data-as="${s.id}">شاهد صفحته</button></td></tr>`}).join('')}</tbody></table></div>
    <p class="small mut">غيّر المستوى أو الدرس، فيتغير درس الطالب على هذا الجهاز مباشرة. واختيارك الدرس يفتحه له اليوم.</p>
    <h2 style="margin-top:28px">جرّب الدروس بنفسك</h2><p>لا يُحفظ شيء من تجربتك.</p>${DAILY.map((l,i)=>`<h3>${esc(l.s)}</h3><div class="dtry">${l.days.map((x,n)=>`<button data-try="${i}.${n+1}">${x.rev?`<i>${ic('star')}</i>`:`<img src="${bkImg(x.bk)}" alt="" loading="lazy">`}<span>${ar(n+1)}. ${esc(plain(x.rev?'مراجعة الأسبوع':titleOf(i,n+1)))}</span></button>`).join('')}</div>`).join('')}`;
-  $$('[data-dl]').forEach(x=>x.onchange=()=>{const d=stu(x.dataset.dl).d;d.lv=+x.value;d.day=1;d.i=0;d.miss=[];d.done=null;save();tDaily()});
-  $$('[data-dd]').forEach(x=>x.onchange=()=>{const d=stu(x.dataset.dd).d;d.day=+x.value;d.i=0;d.done=null;save();tDaily()});
+  $$('[data-dl]').forEach(x=>x.onchange=()=>{const d=stu(x.dataset.dl).d;d.lv=+x.value;d.day=1;d.i=0;d.miss=[];d.done=null;save();P.render()});
+  $$('[data-dd]').forEach(x=>x.onchange=()=>{const d=stu(x.dataset.dd).d;d.day=+x.value;d.i=0;d.done=null;save();P.render()});
   $$('[data-try]').forEach(b=>b.onclick=()=>{const [l,n]=b.dataset.try.split('.').map(Number);start(null,l,n,true)});
   $$('[data-as]').forEach(b=>b.onclick=()=>{S.D={};go(stu(b.dataset.as).place?'home':'place',{role:'student',uid:b.dataset.as,asT:true})});
  }
