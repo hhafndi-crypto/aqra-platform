@@ -42,5 +42,46 @@ service cloud.firestore {
       allow create, update: if admin() || mine();
       allow delete: if admin();
     }
+    // عينات الخط والصوت: البيانات في work، والملف نفسه في media بالرقم ذاته. العينة المرسلة لا يغيّرها الطالب، والإعادة محاولة جديدة.
+    function sender(d) {
+      return known() && d.u == request.time
+        && ((me().role == 'student' && d.sid == me().sid && d.cls == me().cls)
+          || (me().role == 'teacher' && d.cls in me().classes && get(/databases/$(db)/documents/students/$(d.sid)).data.cls == d.cls));
+    }
+    match /work/{id} {
+      allow read: if admin() || family(resource.data.sid) || teaches(resource.data.cls);
+      allow create: if (admin() || sender(request.resource.data))
+        && request.resource.data.keys().hasOnly(['sid', 'cls', 'k', 'task', 'skill', 'n', 'prev', 't', 'j', 'st', 'u'])
+        && request.resource.data.k in ['hw', 'rec'] && request.resource.data.st == 'sent'
+        && request.resource.data.n is int && request.resource.data.j is string && request.resource.data.j.size() < 20000
+        && id.split('_')[0] == request.resource.data.sid
+        && existsAfter(/databases/$(db)/documents/media/$(id));
+      allow update: if (admin() || teaches(resource.data.cls)) && only(['st', 'rv', 'by', 'ru'])
+        && request.resource.data.st in ['back', 'ok', 'weak'] && request.resource.data.rv is string && request.resource.data.rv.size() < 20000
+        && request.resource.data.by == request.auth.uid && request.resource.data.ru == request.time;
+      allow delete: if admin();
+    }
+    match /media/{id} {
+      allow read: if admin() || family(resource.data.sid) || teaches(resource.data.cls);
+      allow create: if (admin() || sender(request.resource.data))
+        && request.resource.data.keys().hasOnly(['sid', 'cls', 'm', 'b', 'u'])
+        && request.resource.data.b is bytes && request.resource.data.b.size() < 700000
+        && request.resource.data.m.matches('(image/(jpeg|webp|png)|audio/).*')
+        && getAfter(/databases/$(db)/documents/work/$(id)).data.sid == request.resource.data.sid
+        && getAfter(/databases/$(db)/documents/work/$(id)).data.cls == request.resource.data.cls;
+      allow delete: if admin();
+    }
+    // قرارات المعلم وشهادات الإتقان: يكتبها المعلم وحده، ويقرؤها الطالب ووليّ أمره
+    match /award/{id} {
+      allow read: if admin() || family(resource.data.sid) || teaches(resource.data.cls);
+      allow create, update: if (admin() || (teaches(request.resource.data.cls)
+          && get(/databases/$(db)/documents/students/$(request.resource.data.sid)).data.cls == request.resource.data.cls
+          && (resource == null || resource.data.sid == request.resource.data.sid)))
+        && request.resource.data.keys().hasOnly(['sid', 'cls', 'kind', 'key', 'j', 'by', 'u'])
+        && request.resource.data.kind in ['cert', 'decision', 'revoked'] && request.resource.data.j is string && request.resource.data.j.size() < 20000
+        && request.resource.data.by == request.auth.uid && request.resource.data.u == request.time
+        && id == request.resource.data.sid + '_' + request.resource.data.key;
+      allow delete: if admin();
+    }
   }
 }

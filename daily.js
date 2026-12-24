@@ -82,10 +82,10 @@ function AqraDaily(P){
    if(d.rev){const x=src[src.length-1],Q=qOf(src[0].bk);return [d.measure?{type:'dmeasure',bk:x.bk}:{type:'dread',bk:x.bk,again:1},...(Q?Q.read.slice(0,1).map(q=>ref(asQ(q,'فهم'),src[0].bk)):[])]}
    const Q=qOf(d.bk);return [{type:'dread',bk:d.bk},...(Q?Q.read.slice(0,3).map(q=>ref(asQ(q,'فهم'),d.bk)):[])]}
   if(k==='dict')return d.rev?src.map(x=>dictItem(x,shuffle(x.dict)[0])).slice(0,4):d.dict.map(x=>dictItem(d,x));
-  if(k==='hand')return [{type:'dtrace',glyphs:d.hand}];
+  if(k==='hand')return d.rev?[{type:'hw',q:'اكْتُبْ هَذِهِ الْكَلِمَاتِ وَحْدَكَ.',words:src.flatMap(x=>x.hand).filter(x=>plain(x).length>2).slice(0,3),task:`day:${lv}.${n}`,title:'خط الأسبوع',later:'hand',self:false}]:[{type:'dtrace',glyphs:d.hand}];
   const bk=d.rev?null:d.bk;
   if(k==='write')return [{type:'dwrite',bk,q:d.write[0],start:d.write[1],min:[3,6,15][lv]}];
-  return [{type:'drec',bk,q:d.speak,secs:[20,40,60][lv]}];
+  return [{type:'drec',bk,q:d.speak,secs:[20,40,60][lv],task:`day:${lv}.${n}`,title:'التحدث',priv:!d.rev}];
  }
  const asQ=(q,tag)=>({type:'choice',q:q.q,opts:q.opts,a:q.a,tag:q.tag||tag});
  const ref=(q,bk)=>Object.assign(q,{ref:'bk'+bk});
@@ -165,19 +165,11 @@ function AqraDaily(P){
     if(c.n<it.min){$('#fb').innerHTML=`<div class="fb bad">اكتب أكثر: المطلوب ${cnt(it.min,'كلمة','كلمتان','كلمات','كلمة')} على الأقل.</div>`;return ta.focus()}
     checked=true;const I=c.issues.slice(0,3);$('#fb').innerHTML=I.length?`<div class="fb bad"><b>انظر إلى هذا، ثم صحّح ما تراه:</b><ul>${I.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:`<div class="fb"><b>انتهى الفحص السريع.</b> أرسل كتابتك إلى معلمك ليقرأها ويصححها.</div>`;$('#dsend').textContent=I.length?'أرسلها كما هي':'أرسل إلى المعلم'};
    $('#skip').onclick=()=>{(R().skipped=R().skipped||{})[stage]=1;P.advance()}},
-  drec(box,it,stage){
-   box.innerHTML=`${it.bk!=null?bankImgTag(it.bk):''}<p class="rd dq">${words(it.q)}</p><div class="row">${sayBtn(it.q,'السؤال')}</div><div class="dear"><button class="btn acc" id="drb">${ic('speak')} سجّل صوتي</button><span class="pill" id="drt" hidden></span></div><audio id="dra" controls hidden></audio><p class="fb bad" id="drf" hidden></p>
-    <div class="row" style="margin-top:12px"><button class="btn pri" id="dsend" disabled>أرسل إلى المعلم</button><button class="btn" id="skip">لاحقًا</button></div>`;
-   let rec=null,data=null,tm=0;const b=$('#drb');
-   b.onclick=async()=>{if(rec&&rec.state==='recording')return rec.stop();P.stopAudio();
-    try{const st=await P.openMic(),mw=P.micWatch(st,b.parentNode),ch=[];rec=new MediaRecorder(st,{audioBitsPerSecond:24000});rec.ondataavailable=e=>ch.push(e.data);
-     rec.onstop=()=>{clearInterval(tm);const silent=mw();st.getTracks().forEach(t=>t.stop());const a=$('#dra');if(!a)return;const f=new FileReader();f.onload=()=>{data=f.result;a.src=data;a.hidden=false;$('#dsend').disabled=silent};f.readAsDataURL(new Blob(ch,{type:rec.mimeType||'audio/webm'}));b.innerHTML=ic('speak')+' سجّل مرة أخرى';$('#drt').hidden=true};
-     rec.start();b.textContent='أوقف التسجيل';const t0=now();$('#drt').hidden=false;tm=setInterval(()=>{const e=$('#drt');if(!e){clearInterval(tm);rec.state==='recording'&&rec.stop();return}const n=Math.floor((now()-t0)/1e3);e.textContent=ar(n)+' من '+ar(it.secs)+' ثانية';if(n>=it.secs&&rec.state==='recording')rec.stop()},250)}
-    catch(e){const f=$('#drf');f.hidden=false;f.textContent='لم يعمل الميكروفون. اسمح للموقع باستعماله، أو قل جوابك لأحد في البيت ثم اضغط «لاحقًا».'}};
-   $('#dsend').onclick=()=>{const r=R();if(S.uid&&!r.preview)P.sendReview({kind:'rec',q:it.q,ans:data,crit:CS,self:[]});P.record(stage,null,{type:'poll'},'audio');P.advance()};
-   $('#skip').onclick=()=>{(R().skipped=R().skipped||{})[stage]=1;P.advance()}}
+  /* في الأيام العادية تدريب خاص يسمعه الطالب وحده، وفي يوم المراجعة وفي السبر يُرسل إلى المعلم */
+  drec(box,it,stage){P.works.voice(box,{...it,later:stage,self:false,crit:['answer','clear'],pre:it.bk!=null?bankImgTag(it.bk):''},stage);
+   if(it.priv)$('#send').insertAdjacentHTML('beforebegin','<span class="small mut">تدريب خاص بك، لا يُرسل.</span>')}
  };
- const CW=['الجملة صحيحة ومفهومة','الإملاء سليم'],CS=['أجاب عن السؤال','صوته واضح'];
+ const CW=['الجملة صحيحة ومفهومة','الإملاء سليم'];
 
  /* الخط: يكتب فوق النموذج، ونقيس كم غطّى منه */
  function trace(box,it,stage){
@@ -197,18 +189,21 @@ function AqraDaily(P){
    const line=(a,b)=>{ix.strokeStyle='#173f8a';ix.lineWidth=26;ix.lineCap=ix.lineJoin='round';ix.beginPath();ix.moveTo(...a);ix.lineTo(b[0]+.1,b[1]);ix.stroke();paint()};
    c.onpointerdown=e=>{on=drawn=true;c.setPointerCapture(e.pointerId);last=pt(e);line(last,last)};c.onpointermove=e=>{if(!on)return;const p=pt(e);line(last,p);last=p};c.onpointerup=c.onpointercancel=()=>on=false;
    $('#dcl').onclick=reset;
-   $('#dck').onclick=()=>{if(!drawn)return toast('اكتب فوق الكلمة أولًا.');const m=mx.getImageData(0,0,W,H).data,n=ix.getImageData(0,0,W,H).data;let all=0,hit=0,out=0,ink2=0;for(let i=3;i<m.length;i+=16){const a=m[i]>90,b=n[i]>90;if(a){all++;if(b)hit++}if(b){ink2++;if(!a)out++}}
-    const cover=hit/Math.max(1,all),spill=out/Math.max(1,ink2),ok=cover>=.6&&spill<=.72;
-    if(!ok&&(it.tries=(it.tries||0)+1)<3){$('#fb').innerHTML=`<div class="fb bad">${cover<.6?'لم تكتب فوق الكلمة كلها. أكمل ما بقي.':'خرج الخط بعيدًا عن النموذج. امسح، واكتب فوقه بهدوء.'}</div>`;return}
-    P.record(stage,ok,{type:'dtrace',tag:'الخط'},t);it.tries=0;
-    $('#fb').innerHTML=`<div class="fb ${ok?'ok':'bad'}"><b>${ok?'أحسنت! خطك فوق النموذج.':'محاولة جيدة. سنعود إلى الخط غدًا.'}</b></div>`+nextB(g<G.length-1?'الكلمة':'التالي');$('#dck').disabled=true;
-    $('#next').onclick=()=>{if(g<G.length-1){g++;draw()}else P.advance()}}};
+   /* تدريب لا درجة فيه: تغطية النموذج لا تدل على جودة الخط */
+   $('#dck').onclick=()=>{if(!drawn)return toast('اكتب فوق الكلمة أولًا.');P.record(stage,null,{type:'poll'},t);
+    $('#fb').innerHTML=`<div class="fb"><b>${words(one?'اُنْظُرْ: هَلْ يُشْبِهُ حَرْفُكَ النَّمُوذَجَ؟':'اُنْظُرْ: هَلِ النُّقَطُ فِي مَكَانِهَا؟')}</b><p class="small mut">هذا تدريب خاص بك، ولا درجة عليه.</p></div>`+nextB(g<G.length-1?'الكلمة':'اكتب وحدك');$('#dck').disabled=true;
+    $('#next').onclick=()=>{if(g<G.length-1){g++;draw()}else alone(t)}}};
+  /* بعد التتبع: الكلمة نفسها في مكان فارغ، ثم يقارنها الطالب بالنموذج */
+  const alone=t=>{const B=[];let cur=null;box.innerHTML=`<p class="rd dq">${words('الْآنَ اكْتُبْهَا وَحْدَكَ فِي الْمَكَانِ الْفَارِغِ.')}</p><div class="wmodel rd">${esc(t)}</div><canvas id="dcv" class="dcv" width="${W}" height="360" aria-label="مكان فارغ للكتابة"></canvas><div class="row" style="margin-top:10px"><button class="btn" id="dcl">امسح</button><button class="btn pri" id="dck">انتهيت</button></div><div id="fb"></div>`;
+   const c=$('#dcv'),x=c.getContext('2d'),paint=()=>P.works.ink(x,B,W,360);paint();const pt=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*360/r.height]};
+   c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);cur=[pt(e)];B.push(cur);paint()};c.onpointermove=e=>{if(cur){cur.push(pt(e));paint()}};c.onpointerup=c.onpointercancel=()=>cur=null;$('#dcl').onclick=()=>{B.length=0;paint()};
+   $('#dck').onclick=()=>{if(!P.works.enough(B))return toast('اكتب الكلمة أولًا.');$('#dck').disabled=true;$('#fb').innerHTML=`<div class="fb"><b>قارن كلمتك بالنموذج فوقها.</b> إن أردت أن تحسّنها فامسح واكتب مرة أخرى.<p class="small mut">هذا تدريب خاص بك. في يوم المراجعة ترسل خطك إلى معلمك.</p></div>`+nextB();$('#dcl').onclick=()=>alone(t);$('#next').onclick=()=>P.advance()}};
   draw();
  }
 
  /* ---------- الصفحات الخمس ---------- */
  const NAV=[['home','home','اليوم'],['dpath','path','طريقي'],['dschool','school','دروس المدرسة'],['dsecs','grid','الأقسام'],['dme','me','تقدّمي']],TABV=NAV.map(x=>x[0]);
- const HIDE=['run','place','login','print','dfin'];
+ const HIDE=['run','place','login','print','dfin','ms','msdone'];
  function nav(){
   let n=$('#dnav');const show=S.role==='student'&&!HIDE.includes(S.view);
   if(!show){if(n)n.remove();document.body.classList.remove('hasnav');return}
@@ -225,7 +220,8 @@ function AqraDaily(P){
  /* الدرس من الاثنين إلى الجمعة. السبت والأحد عطلة، وفيهما مراجعة قصيرة لمن أراد */
  const wd=()=>new Date(now()).getDay(),weekend=()=>[0,6].includes(wd()),nextDay=()=>[5,6].includes(wd())?'يوم الاثنين':'غدًا';
  const me=()=>{const s=stu(S.uid);init(s);return s};
- function feedback(s){const fb=DB().reviews.filter(r=>r.sid===s.id&&(r.status==='done'||r.ai)&&!r.seen);if(!fb.length)return '';
+ function feedback(s){return P.works.home(s)+feedbackOld(s)}
+ function feedbackOld(s){const fb=DB().reviews.filter(r=>r.sid===s.id&&(r.status==='done'||r.ai)&&!r.seen);if(!fb.length)return '';
   return `<section class="dnote"><h2>من معلمك</h2>${fb.map(r=>`<p><b>${esc(r.title||'عملك')}:</b> ${esc(r.comment||'قيّم معلمك عملك.')}</p>${r.ai?`<p class="rd" style="font-size:20px">${esc(r.ai.corrected)}</p>${r.ai.simple?`<p><b>بكلمات أبسط:</b> <span class="rd" style="font-size:20px">${esc(r.ai.simple)}</span></p>`:''}${(r.ai.ideas||[]).length?`<p><b>أفكار تضيفها:</b> ${r.ai.ideas.map(esc).join(' · ')}</p>`:''}`:''}`).join('')}<button class="btn sm" id="seen">فهمت</button></section>`}
  function bindFeedback(s){$('#seen')?.addEventListener('click',()=>{DB().reviews.forEach(r=>{if(r.sid===s.id&&(r.status==='done'||r.ai))r.seen=true});save();P.render()})}
  function week(s,done){const d=s.d,shown=done?d.last.day:d.day,w=Math.ceil(shown/5);
@@ -234,13 +230,13 @@ function AqraDaily(P){
   const s=me(),d=s.d,done=doneToday(s)&&!!d.last,fin=over(s);
   const lv=done?d.last.lv:d.lv,n=done?d.last.day:Math.min(d.day,DAILY[lv].days.length),x=dayOf(lv,n),pic=x.rev?dayOf(lv,x.rev[0]+1).bk:x.bk,cur=done||fin?ORD.length:d.i;
   const more=!done&&fin&&d.lv<DAILY.length-1,rest=weekend()&&!done&&!fin&&!!d.last&&!d.i;
-  $('#app').innerHTML=`<h1 class="dh">أهلًا يا ${esc(s.name)}</h1>${feedback(s)}${week(s,done||fin)}
+  $('#app').innerHTML=`<h1 class="dh">أهلًا يا ${esc(s.name)}</h1>${feedback(s)}${P.ms()?.home(s)||''}${P.ms()&&s.place?'<h2 class="dwk">درس اليوم</h2>':''}${week(s,done||fin)}
    <div class="dtoday"><section class="dhero">${bankImgTag(pic,'dhi')}<div><span>${x.rev?'مراجعة الأسبوع':'الدرس '+ar(n)} · نحو ${ar(MINS)} دقيقة</span><h2 class="rd">${esc(titleOf(lv,n))}</h2>
    ${fin&&!done?`<b>أنهيت دروس هذا المستوى كلها. أحسنت!</b>${more?'<button class="btn dgo" id="dup">ابدأ المستوى التالي</button>':'<button class="btn dgo" id="dmore">تدرّب في الأقسام</button>'}`:done?`<b>أنهيت درس اليوم. نراك ${nextDay()}.</b><button class="btn dgo" id="dmore">أريد أن أتدرب أكثر</button>`:rest?`<b>اليوم عطلة. راجع قليلًا إن أحببت.</b><button class="btn dgo" id="drest">مراجعة قصيرة</button><button class="btn dgo dalt" id="dstart">ابدأ هذا الدرس الآن</button>`:`<button class="btn dgo" id="dstart">${d.i?'أكمل درس اليوم':'ابدأ درس اليوم'}</button>`}</div></section>
    <ol class="dsteps">${ORD.map((k,i)=>`<li class="${i<cur?'done':''}" style="--c:${SK[k][1]}"><span class="dicn">${ic(i<cur?'ok':k)}</span><b>${SK[k][0]}</b><small>${ar(SK[k][2])} د</small></li>`).join('')}</ol></div>
    <button class="btn dwide" id="dsch">${ic('school')}<span>دروس المدرسة<small>دروس الصف: قبل الحصة وبعدها</small></span></button>`;
   $('#drest')?.addEventListener('click',()=>restRun(s));$('#dstart')?.addEventListener('click',()=>start(s,d.lv,d.day));$('#dmore')?.addEventListener('click',()=>go('dsecs'));$('#dup')?.addEventListener('click',()=>{d.lv++;d.day=1;d.i=0;d.miss=[];d.done=null;save();go('home')});$('#dsch').onclick=()=>go('dschool');bindFeedback(s);
-  P.offline(assets(s));
+  P.ms()?.bind($('#app'));P.offline(assets(s));
  }
  function vPath(){
   const s=me(),d=s.d,L=lev(s).days,done=doneToday(s),X=[0,46,64,26,-34];let h=`<h1 class="dh">طريقي</h1><p>درس واحد كل يوم من الاثنين إلى الجمعة. السبت والأحد عطلة.</p>`;
@@ -312,13 +308,13 @@ function AqraDaily(P){
  function vMe(){
   const s=me(),d=s.d,n=Object.keys(d.hist).length&&DB().log.filter(l=>l.sid===s.id&&l.kind==='daily').length||0,st=P.streak(s),P1=Object.keys(NM).map(k=>[k,pctSkill(s,k)]),W=DB().reviews.filter(r=>r.sid===s.id&&['write','rec'].includes(r.kind)).length;
   $('#app').innerHTML=`<h1 class="dh">تقدّم ${esc(s.name)}</h1><div class="dstats"><div><b>${ar(n)}</b>دروس أنهيتها</div><div><b>${ar(st)}</b>${st===1?'يوم متتالٍ':'أيام متتالية'}</div><div><b>${ar(W)}</b>كتابات وتسجيلات</div></div>
-   <h2 class="dwk">أوسمتي</h2>${d.wk.length?`<div class="dbadges">${d.wk.map(w=>badge(w)).join('')}</div>`:'<p>تنال وسامًا حين تنهي دروس الأسبوع الخمسة.</p>'}
+   ${P.ms()?`<button class="btn dwide" id="dms">${ic('ok')}<span>مهاراتي وشهاداتي<small>ما أتقنته، وما بقي لكل شهادة</small></span></button>`:''}<h2 class="dwk">أوسمتي</h2>${d.wk.length?`<div class="dbadges">${d.wk.map(w=>badge(w)).join('')}</div>`:'<p>تنال وسامًا حين تنهي دروس الأسبوع الخمسة.</p>'}
    <h2 class="dwk">في دروس اليوم</h2>${P1.some(x=>x[1]!=null)?`<div class="dbars">${P1.map(([k,p])=>`<div style="--c:${SK[k][1]}"><span class="dicn">${ic(k)}</span><b>${NM[k]}</b><span class="dmeter"><i style="width:${p||0}%"></i></span><small>${p==null?'لم تبدأ':ar(p)+'٪'}</small></div>`).join('')}</div>`:'<p>تظهر هنا نتائجك بعد أول درس.</p>'}
    ${d.miss.length?`<p class="fb bad" style="margin-top:12px"><b>يعود إليك في الدرس القادم:</b> ${d.miss.map(m=>SK[m.k][0]).join('، ')}</p>`:''}
    ${s.measures.length?`<h2 class="dwk">كلمات أقرؤها في الدقيقة</h2>${P.chart(s.measures)}`:''}
    <h2 class="dwk">مستواي في كل مهارة</h2>${P.strands.map(x=>P.skillRow(s,x)).join('')}<p class="small mut">من ١ إلى ٧. يرتفع حين تتقن خطوة، أو حين يرفعه معلمك.</p>
    <button class="btn dwide" id="dtree">${ic('star')}<span>شجرتي<small>ما أستطيعه وما أتعلمه</small></span></button>`;
-  $('#dtree').onclick=()=>go('tree');
+  $('#dtree').onclick=()=>go('tree');$('#dms')?.addEventListener('click',()=>go('msme'));
  }
  function vFin(){const s=me(),f=D().fin;if(!f)return go('home');const x=dayOf(f.lv,f.day),pic=x.rev?dayOf(f.lv,x.rev[0]+1).bk:x.bk;
   $('#app').innerHTML=`<div class="drun">${f.wk?badge(f.wk,1):bankImgTag(pic)}<h1 class="dh">أحسنت يا ${esc(s.name)}</h1><p>${f.wk?'أنهيت أسبوعًا كاملًا، وهذا وسامك.':'أنهيت درس اليوم، وتدربت على المهارات كلها.'}</p>${s.d.miss.length?`<p class="fb bad"><b>نعود في الدرس القادم إلى:</b> ${s.d.miss.map(m=>SK[m.k][0]).join('، ')}</p>`:''}<button class="btn pri dgo" id="dh">إلى صفحتي</button><button class="btn dwide" id="dm">أريد أن أتدرب أكثر</button></div>`;
@@ -361,5 +357,6 @@ function AqraDaily(P){
 
  return {items:ITEMS,bankRun,nav,route,norm,refText,slice,playSlice,rated,placeScreens,placeDone,placeEnd,tDaily,termOf,TERM,run:vRunDaily,init,clipOf,bkImg,qOf,
   views:{home:vToday,dpath:vPath,dschool:vSchool,dsecs:vSecs,dsec:vSec,dme:vMe,dfin:vFin,dmine:vMine,dgloss:vGloss},
+  words3:()=>DAILY.map((L,l)=>[l+1,L.days.flatMap(d=>d.rev?[]:d.w.map(w=>{const x=wordOf(d,w);return {w:x.w,mean:x.mean}}))]),
   sample:()=>DAILY.flatMap((L,l)=>L.days.flatMap((d,n)=>d.rev?[]:d.w.map(w=>Object.assign({at:`${L.s}، الدرس ${ar(n+1)}`},wordOf(d,w)))))};
 }
