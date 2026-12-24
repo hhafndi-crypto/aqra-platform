@@ -2160,7 +2160,7 @@ function alerts(){const out=[];DB.students.forEach(s=>{
  Object.entries(s.fails).forEach(([id,n])=>{if(n>=2)out.push([s,'تعثّر '+n+' مرات في «'+plain(STEP[id]?.title||id)+'»'])})});return out}
 function vTeacher(){
  const pend=CLW.count();
- $('#app').innerHTML=`${S.guest?'<p class="notice" id="gbar"><b>حساب تجربة.</b> جرّب كل شيء. لا يُحفظ ما تغيّره، ويعود كل شيء كما كان حين تخرج.</p>':''}<div class="tabs">${TABS.map(([k,n])=>`<button data-t="${k}" aria-current="${S.tab==k}">${n}${k=='review'&&pend?` (${pend})`:''}${k=='naskh'&&nkPend()?` (${nkPend()})`:''}</button>`).join('')}</div><div id="tv"></div>`;
+ $('#app').innerHTML=`${S.guest?'<p class="notice" id="gbar"><b>حساب تجربة.</b> الطلاب هنا مصنوعون للتجربة. لا يُحفظ ما تغيّره، إلا مراجعتك لأعمالهم: تصل إلى حساب الطالب التجريبي على هذا الجهاز وحده.</p>':''}<div class="tabs">${TABS.map(([k,n])=>`<button data-t="${k}" aria-current="${S.tab==k}">${n}${k=='review'&&pend?` (${pend})`:''}${k=='naskh'&&nkPend()?` (${nkPend()})`:''}</button>`).join('')}</div><div id="tv"></div>`;
  $$('[data-t]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;keep();vTeacher()});
  ({tools:tTools,class:tClass,daily:()=>DL.tDaily(),check:()=>RV.tab(),review:tReview,naskh:tNaskh,student:tStudent,lessons:tLessons,map:tMap,audio:tAudio,notify:tNotify,settings:tSettings})[S.tab]();CL?.after();
 }
@@ -2430,7 +2430,7 @@ function dxLogin(){
 /* ================= العرض ================= */
 function render(){CL?.before();tools();
  if(S.role==='student'&&!stu(S.uid)){S.role=null;S.view='login'}
- if(S.view==='run'&&!RUN)S.view=S.role==='student'?'home':S.role==='teacher'?'teacher':'login';
+ if(S.view==='run'&&!RUN)S.view=S.role==='student'?(stu(S.uid)?.place?'home':'place'):S.role==='teacher'?'teacher':'login';
  const v={login:vLogin,home:vHome,run:vRun,place:vPlace,cards:vCards,naskh:vNaskh,parent:vParent,teacher:vTeacher,tree:vTree,mmap:vMap,words:vWords,lab:vLab,bank:vBank,dialog:vDialog,gram:vGram,term:vTerm,print:vPrint,sec:vSection,flu:vFlu,ftext:vFText,fstory:vFStory,skills:vSkills,skill:vSkill,fbank:vFBank,docs:vDocs,doc:vDoc,basics:BX?.view,works:CLW.view,...(DL?DL.views:{})}[S.view]||vLogin;
  if(!S.role&&S.view!=='login')S.view='login';
  (S.role?v:vLogin)();DL?.nav();RV?.bar();
