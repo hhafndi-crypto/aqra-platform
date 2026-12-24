@@ -16,7 +16,7 @@ function AqraCloud(P){
 
  /* ---------- تحميل المكتبة عند الحاجة فقط ---------- */
  let sdkP=null;
- const sdk=()=>sdkP||(sdkP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/firebase-lite.js';s.onload=ok;s.onerror=()=>{sdkP=null;s.remove();no({code:'unavailable'})};document.head.append(s)}).then(()=>{
+ const sdk=()=>sdkP||(sdkP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/firebase-lite.js?v=20261225';s.onload=ok;s.onerror=()=>{sdkP=null;s.remove();no({code:'unavailable'})};document.head.append(s)}).then(()=>{
   F=FB;const app=F.initializeApp(C.config),opt={persistence:[F.indexedDBLocalPersistence,F.browserLocalPersistence,F.browserSessionPersistence]};
   auth=F.initializeAuth(app,opt);auth2=F.initializeAuth(F.initializeApp(C.config,'mk'),{persistence:F.inMemoryPersistence});fs=F.getFirestore(app);
   if(C.emulator){F.connectAuthEmulator(auth,C.emulator.auth,{disableWarnings:true});F.connectAuthEmulator(auth2,C.emulator.auth,{disableWarnings:true});F.connectFirestoreEmulator(fs,...C.emulator.fs)}
