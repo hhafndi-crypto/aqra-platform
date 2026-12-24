@@ -42,7 +42,9 @@ function AqraCloud(P){
  function setField(s,k,v){
   if(k==='_polls'){DB().polls=(DB().polls||[]).filter(x=>x.sid!==s.id).concat(v||[])}
   else if(k==='_nk')Object.entries(v||{}).forEach(([p,d])=>{if(ownNk(p,s.id))(DB().naskh=DB().naskh||{})[p]=d});
-  else if(/^\w+$/.test(k)&&k!=='__proto__'&&!LOCAL.includes(k))s[k]=v}
+  else if(/^\w+$/.test(k)&&k!=='__proto__'&&!LOCAL.includes(k)){const o=s[k];
+   /* نبقي الكائن نفسه، فقد تكون شاشة الدرس تكتب فيه الآن */
+   if(obj(o)&&obj(v)){Object.keys(o).forEach(x=>{if(!(x in v))delete o[x]});Object.assign(o,v)}else s[k]=v}}
  /* دمج ثلاثي: ما تغيّر في جهة واحدة يؤخذ منها، وما تغيّر في الجهتين يُجمع، ويغلب الخادم في القيمة المفردة */
  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x),kOf=x=>String(x?.id??x?.w??x?.ts??js(x));
  function merge3(b,l,r,k){const jb=js(b),jl=js(l),jr=js(r);if(jl===jb||jl===jr)return r;if(jr===jb)return l;
@@ -51,7 +53,8 @@ function AqraCloud(P){
    if(all.every(x=>typeof x==='string'))return [...new Set(all)].filter(x=>!b.includes(x)||(l.includes(x)&&r.includes(x)));
    if(!all.every(obj))return r;
    const M=a=>new Map(a.map(x=>[kOf(x),x])),mb=M(b),ml=M(l),mr=M(r);
-   return [...new Set([...mr.keys(),...ml.keys()])].filter(x=>!mb.has(x)||(ml.has(x)&&mr.has(x))).map(x=>ml.has(x)&&mr.has(x)?merge3(mb.get(x),ml.get(x),mr.get(x)):ml.get(x)||mr.get(x))}
+   const out=[...new Set([...mr.keys(),...ml.keys()])].filter(x=>!mb.has(x)||(ml.has(x)&&mr.has(x))).map(x=>ml.has(x)&&mr.has(x)?merge3(mb.get(x),ml.get(x),mr.get(x)):ml.get(x)||mr.get(x));
+   return out.every(x=>typeof x.ts==='number')?out.sort((a,b)=>a.ts-b.ts):out}
   if(obj(l)&&obj(r)){const o={};b=obj(b)?b:{};new Set([...Object.keys(r),...Object.keys(l)]).forEach(x=>{const v=merge3(b[x],l[x],r[x],x);if(v!==undefined)o[x]=v});return o}
   return r}
 
@@ -67,7 +70,9 @@ function AqraCloud(P){
   db.reviews.forEach(r=>{if(!mine(r.sid))return;if(st?(r.status==='done'||r.ai)&&free('r'+r.id):r.kind!=='naskh')at(r.sid,r.ts).reviews.push(lean(r))});
   Object.entries(db.naskh||{}).forEach(([k,d])=>{const m=nkId(k);if(m[2]&&mine(m[2])&&(m[1]==='reviews')===st&&free('n'+k))at(m[2],d.at).nk[k]=leanNk(d)});
   return out}
- const partJs=p=>js({log:p.log,reviews:p.reviews,nk:p.nk});
+ /* ترتيب واحد على كل الأجهزة، وإلا ظنّ كل جهاز أن السجل تغيّر وأعاد إرساله */
+ const byT=(a,b)=>(a.ts||0)-(b.ts||0)||(String(a.id)<String(b.id)?-1:1);
+ const partJs=p=>js({log:p.log.slice().sort(byT),reviews:p.reviews.slice().sort(byT),nk:Object.fromEntries(Object.entries(p.nk).sort((a,b)=>a[0]<b[0]?-1:1))});
  function mergePart(id,sid,j){
   let p;try{p=JSON.parse(j)}catch(e){return}const db=DB(),w=id.split('_').pop(),t=w!=='s';
   const lk=l=>l.ts+'|'+l.sid+'|'+l.id,has=new Set(db.log.filter(l=>l.sid===sid).map(lk));
@@ -77,6 +82,7 @@ function AqraCloud(P){
    else{if(o.status!=='done'&&r.status==='done'){const a=o.ans,s=o.seen;Object.assign(o,r);if(r.dev&&a&&a.length){o.ans=a;delete o.dev}if(s)o.seen=s}
     if(r.ai&&!o.ai){o.ai=r.ai;if(!r.seen)o.seen=false}if(r.seen)o.seen=true}});
   Object.entries(p.nk||{}).forEach(([k,d])=>{const m=nkId(k);if(m[2]!==sid)return;const N=db.naskh=db.naskh||{};if(t)B.from['n'+k]=w;if(!N[k]||(m[1]==='reviews'&&(d.at||0)>(N[k].at||0)))N[k]=d})}
+ function takeRec(id,x){if(!stu(x.sid)||B.parts[id]===x.j)return;mergePart(id,x.sid,x.j);B.parts[id]=x.j}
  const sharedOf=()=>{const d=DB();return js({name:d.settings.name,mastery:d.settings.mastery,lterm:d.lterm||{},lessons:d.lessons||[]})};
  function setShared(j){try{const o=JSON.parse(j),d=DB();d.settings.name=o.name||d.settings.name;d.settings.mastery=o.mastery||80;d.lterm=o.lterm||{};d.lessons=o.lessons||[];B.shared=j}catch(e){}}
  const emptyDb=()=>({settings:{name:'أقرأ وأعبّر',mastery:80,tpin:null},students:[],log:[],reviews:[],lessons:[],audio:{},polls:[],naskh:{},_v2:1});
@@ -109,7 +115,7 @@ function AqraCloud(P){
   if(whole){const ids=new Set(st.map(d=>d.id));DB().students.filter(s=>!ids.has(s.id)).forEach(s=>dropStudent(s.id))}
   const seen=d=>{const t=d.data().u?.toMillis?.()||0;if(t>B.last)B.last=t};
   st.forEach(d=>{takeStudent(d.id,d.data());seen(d)});
-  rc.sort((a,b)=>b.id.endsWith('_s')-a.id.endsWith('_s')).forEach(d=>{const x=d.data();seen(d);if(!stu(x.sid)||B.parts[d.id]===x.j)return;mergePart(d.id,x.sid,x.j);B.parts[d.id]=x.j});
+  rc.sort((a,b)=>b.id.endsWith('_s')-a.id.endsWith('_s')).forEach(d=>{takeRec(d.id,d.data());seen(d)});
   DB().log.sort((a,b)=>a.ts-b.ts);DB().students.sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true}));
   if(full)B.full=now();lastPull=now()}
 
@@ -117,14 +123,29 @@ function AqraCloud(P){
  function changes(extra){
   const ops=[],u=()=>F.serverTimestamp();if(!me||me.role==='parent')return ops;
   DB().students.forEach(s=>{if(!staff()&&s.id!==me.sid||!B.f[s.id])return;const f=fieldsOf(s),b=B.f[s.id],ch={};Object.keys(f).forEach(k=>{if(f[k]!==b[k])ch[k]=f[k]});
-   if(Object.keys(ch).length)ops.push({ref:D('students',s.id),data:{f:ch,u:u()},opt:{merge:true},done:()=>Object.assign(B.f[s.id]||{},ch)})});
+   if(Object.keys(ch).length)ops.push({sid:s.id,ref:D('students',s.id),data:{f:ch,u:u()},opt:{merge:true},done:()=>Object.assign(B.f[s.id]||{},ch)})});
   const P1={...partsOf(),...(B.moved?studentParts(B.moved,DB()):{}),...extra};
-  Object.entries(P1).forEach(([id,p])=>{const j=partJs(p),s=stu(p.sid);if(B.parts[id]===j||!s)return;ops.push({ref:D('rec',id),data:{sid:p.sid,cls:s.cls,ym:p.ym,j,u:u()},done:()=>{B.parts[id]=j}})});
+  Object.entries(P1).forEach(([id,p])=>{const j=partJs(p),s=stu(p.sid);if(B.parts[id]===j||!s)return;ops.push({rec:id,sid:p.sid,ref:D('rec',id),data:{sid:p.sid,cls:s.cls,ym:p.ym,j,u:u()},done:()=>{B.parts[id]=j}})});
   if(admin()){const j=sharedOf();if(j!==B.shared)ops.push({ref:D('shared','main'),data:{j,u:u()},done:()=>{B.shared=j}})}
   return ops}
+ /* قد يكون جهاز آخر أو المعلم غيّر الملف نفسه بعد آخر جلب. لذلك نقرأ ما في الخادم، وندمجه مع ما عندنا، ثم نكتب، في خطوة واحدة.
+    فإن تغيّر الملف في أثنائها رفض الخادم الكتابة وأعادت المكتبة المحاولة. */
+ const again=sid=>changes().filter(o=>o.sid===sid);
+ async function mergeOne(o){
+  if(o.rec&&!B.parts[o.rec]&&!admin()){ /* لا تسمح القواعد بقراءة ملف غير موجود، فنبحث عنه أولًا */
+   const w=[F.where('sid','==',o.sid)];if(staff())w.push(F.where('cls','==',stu(o.sid).cls));
+   (await F.getDocs(F.query(F.collection(fs,'rec'),...w))).docs.forEach(d=>takeRec(d.id,d.data()))}
+  const known=!o.rec||admin()||B.parts[o.rec];
+  const n=await F.runTransaction(fs,async tx=>{
+   const d=known?await tx.get(o.ref):null;if(!me)throw {code:'signed-out'};
+   if(d?.exists()){if(o.rec)takeRec(o.rec,d.data());else takeStudent(o.sid,d.data())}else if(!o.rec)throw {code:'gone'};
+   const x=again(o.sid).find(y=>y.rec===o.rec);if(x)x.opt?tx.set(x.ref,x.data,x.opt):tx.set(x.ref,x.data);return x});
+  n?.done()}
  async function pushNow(extra){
   if(B.moved)await pullNow(true); /* نقل لم يكتمل: نجلب ما في الخادم أولًا حتى لا نمحو جديده */
-  const ops=changes(extra),n=admin()?100:me.role==='teacher'?8:20;dirty=false;
+  const bulk=extra||B.moved;let ops=changes(extra);const n=admin()?100:me.role==='teacher'?8:20;dirty=false;
+  if(!bulk){const L=ops.filter(o=>o.sid);ops=ops.filter(o=>!o.sid);
+   for(let i=0;i<L.length;i+=8){const R=await Promise.allSettled(L.slice(i,i+8).map(mergeOne)),bad=R.find(x=>x.status==='rejected');if(bad){dirty=true;throw bad.reason}}}
   for(let i=0;i<ops.length;i+=n){const part=ops.slice(i,i+n),b=F.writeBatch(fs);part.forEach(o=>o.opt?b.set(o.ref,o.data,o.opt):b.set(o.ref,o.data));
    try{await b.commit()}catch(e){dirty=true;throw e}part.forEach(o=>o.done())}
   delete B.moved;
