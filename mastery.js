@@ -168,9 +168,9 @@ function MSCore(O){
 
  /* ---------- الشهادة ---------- */
  function cert(s,id,now=Date.now()){const k=BY[id],o=status(s,id,now),L=[];const add=(ok,t)=>L.push([!!ok,t]);
-  if(k.only!=='smp'){add(!!o.passed&&!o.slip&&o.st!=='doubt',`نجح في تقويم نهائي مستقل: ${RULE.final} بنود جديدة، ${Math.round(passMark()*100)}% على الأقل، بلا مساعدة`);
-   if(pool(id).some(i=>i.n)&&!Array.isArray(k.bank))add(!!o.final?.n1?.[0]||(!!o.passed&&!o.final?.n1),'طبّق المهارة في موضع جديد')}
-  if(k.smp){const x=o.smp[o.smp.length-1];add(!!o.smpOk&&!o.slip,'عينة أداء اعتمدها المعلم'+(x&&!o.smpOk?x.st==='sent'?' (وصلت وتنتظر المراجعة)':x.st==='weak'?' (العينة السابقة غير كافية)':x.helped?' (سمع الكلمات قبل القراءة، فتُعاد)':' (أُعيدت للتحسين)':''))}
+  if(k.only!=='smp'){add(!!o.passed&&!o.slip&&o.st!=='doubt',`تقويم نهائي مستقل: ${RULE.final} أسئلة جديدة، و${Math.round(passMark()*100)}٪ صحيحة على الأقل، بلا مساعدة`);
+   if(pool(id).some(i=>i.n)&&!Array.isArray(k.bank))add(!!o.final?.n1?.[0]||(!!o.passed&&!o.final?.n1),'تطبيق المهارة في موضع جديد')}
+  if(k.smp){const x=o.smp[o.smp.length-1];add(!!o.smpOk&&!o.slip,'عينة أداء يعتمدها المعلم'+(x&&!o.smpOk?x.st==='sent'?' (وصلت وتنتظر المراجعة)':x.st==='weak'?' (العينة السابقة غير كافية)':x.helped?' (سُمعت الكلمات قبل القراءة، فتُعاد)':' (أُعيدت للتحسين)':''))}
   return {ready:L.every(x=>x[0]),list:L,o}}
 
  /* ---------- ما يخص الصف ---------- */
@@ -183,7 +183,7 @@ function AqraMastery(P){
  const {S,$,$$,esc,words,now,stu,go,save,toast,modal,render,speak,ar}=P,W=P.works,DAY=864e5;
  const C=MSCore({skills:MSK,probe:MS_PROBE,bankQ:typeof BANK_Q==='undefined'?{}:BANK_Q,texts:FLU_BANK,words:P.daily.words3(),clip:(i,p)=>P.daily.clipOf(i,p,p),hasAudio:t=>P.hasAudio(t),mastery:()=>P.db().settings.mastery,samples:(sid,sk)=>W.list(sid,{skill:sk})});
  const K=C.BY,nm=id=>K[id]?.n||id,fmt=t=>P.fmtDate(t);
- const ev=(s,id)=>C.M(s).ev[id]||[];
+ const D=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
  const TN={place:'سبر البداية',probe:'سبر قصير',verify:'تحقق',lesson:'أداء مستقل في الدرس',final:'التقويم النهائي',review:'مراجعة مؤجلة',teacher:'قرار المعلم'};
  const ST={unk:['لم تُقَس بعد',''],doubt:['تحتاج إلى تحقق','warn'],seen:['ظهرت سليمة، ولم تُثبَت','ok'],need:['يعمل عليها','bad'],near:['أنهى درسها، وبقي التقويم','warn'],wait:['عينة تنتظر المعلم','warn'],ok:['أتقنها','ok'],stable:['أتقنها وثبتت','ok']};
  const SM={unk:'لم نسألك عنها بعد',doubt:'نتأكد منها قريبًا',seen:'تبدو جيدًا فيها',need:'تتعلمها الآن',near:'أنهيت درسها، وبقي التقويم الأخير',wait:'عملك عند المعلم',ok:'أتقنتها',stable:'أتقنتها وما زلت تتذكرها'};
@@ -328,12 +328,11 @@ function AqraMastery(P){
   return `${C1.map(a=>`<section class="mscard ok"><h2>نلت شهادة</h2><p>${esc(a.title)}</p><button class="btn pri" data-ms="cert:${esc(a.id)}">افتح شهادتي</button></section>`).join('')}<section class="mscard ${h?'calm':''}"><span class="small">${h?'أنهيت خطوتك اليوم. القادم:':'ابدأ بهذه الخطوة'}</span><h2 class="rd">${esc(label(n))}</h2><p>${esc(why(n))}</p>${n.act==='wait'?'':`<button class="btn ${h?'':'pri dgo'}" data-ms="go">${h?'أريد أن أتابع الآن':goT(n)}</button>`}<button class="btn sm mslink" data-ms="mine">مهاراتي وشهاداتي</button></section>`}
  const left=(s,k)=>C.cert(s,k.id,now()),awardOf=(s,id)=>W.awards(s.id).find(a=>a.kind==='cert'&&a.skill===id);
  function certBox(s,k,big){const c=left(s,k),a=awardOf(s,k.id);if(a)return `<div class="mscert ok"><b>شهادتك جاهزة.</b> <button class="btn pri" data-ms="cert:${esc(a.id)}">افتح الشهادة</button></div>`;
-  return `<div class="mscert"><b>${c.ready?'أنجزت كل المطلوب. بقي اعتماد معلمك.':'الطريق إلى الشهادة'}</b><ul>${c.list.map(([ok,t])=>`<li class="${ok?'y':'n'}">${ok?'✓':'○'} ${esc(tos(t))}</li>`).join('')}<li class="n">○ اعتماد المعلم</li></ul></div>`}
- const tos=t=>t.replace('نجح في','أنجح في').replace('طبّق المهارة','أطبّق المهارة').replace('عينة أداء اعتمدها المعلم','عمل يعتمده معلمي').replace('سمع الكلمات قبل القراءة','سمعت الكلمات قبل أن تقرأها');
+  return `<div class="mscert"><b>${c.ready?'أنجزت كل المطلوب. بقي اعتماد معلمك.':'الطريق إلى الشهادة'}</b><ul>${c.list.map(([ok,t])=>`<li class="${ok?'y':'n'}">${ok?'✓':'○'} ${esc(D(t))}</li>`).join('')}<li class="n">○ اعتماد المعلم للشهادة</li></ul></div>`}
  function vMine(){const s=mine(),T=C.all(s,now()),n=C.next(s,now()),L=MSK.filter(k=>T[k.id].st!=='unk').sort((a,b)=>rank(T[a.id])-rank(T[b.id])),A=W.awards(s.id).filter(a=>a.kind==='cert');
   const cur=L.filter(k=>['need','near','wait'].includes(T[k.id].st)||(['ok','stable'].includes(T[k.id].st)&&!awardOf(s,k.id))),rest=L.filter(k=>!cur.includes(k)),un=MSK.length-L.length;
   $('#app').innerHTML=`<h1 class="dh">مهاراتي وشهاداتي</h1>
-   <h2 class="dwk">شهاداتي</h2>${A.length?`<div class="msawards">${A.map(a=>`<button class="btn" data-ms="cert:${esc(a.id)}">${esc(a.title)}<small>${esc(fmt(a.at))}</small></button>`).join('')}</div>`:'<p>لم تنل شهادة بعد. تنالها حين تجيب وحدك عن أسئلة جديدة، ويعتمد معلمك عملك.</p>'}
+   <h2 class="dwk">شهاداتي</h2>${A.length?`<div class="msawards">${A.map(a=>`<button class="btn" data-ms="cert:${esc(a.id)}">${esc(a.title)}<small>${esc(D(fmt(a.at)))}</small></button>`).join('')}</div>`:'<p>لم تنل شهادة بعد. تنالها حين تجيب وحدك عن أسئلة جديدة، ويعتمد معلمك عملك.</p>'}
    ${cur.length?`<h2 class="dwk">أعمل عليها الآن</h2>${cur.slice(0,6).map(k=>`<div class="card msk"><h3 class="rd">${words(k.t)}</h3><p>${SM[T[k.id].st]}</p>${certBox(s,k)}${n.sk===k.id&&!['wait','done'].includes(n.act)?`<button class="btn pri" data-ms="go">${goT(n)}</button>`:''}</div>`).join('')}`:''}
    ${cur.some(k=>k.id===n.sk)||['wait','done'].includes(n.act)?'':`<div class="mswhy"><b>ابدأ من هنا:</b> ${esc(label(n))}. <button class="btn pri" data-ms="go">${goT(n)}</button></div>`}
    ${rest.length?`<h2 class="dwk">بقية المهارات</h2><ul class="mslist">${rest.map(k=>`<li><span class="rd">${esc(P.plain(k.t))}</span><span class="small">${SM[T[k.id].st]}</span></li>`).join('')}</ul>`:''}${un?`<p class="small mut">مهارات لم نسألك عنها بعد: ${ar(un)}. هذا لا يعني أنك ضعيف فيها.</p>`:''}<button class="btn" id="mbk">رجوع</button>`;
@@ -344,16 +343,16 @@ function AqraMastery(P){
  const sign=()=>{if(S.guest)return P.db().settings.sign||{};try{return JSON.parse(localStorage.getItem('aqra_sign')||'{}')}catch(e){return {}}};
  function setSign(o){if(S.guest){P.db().settings.sign=o;return}try{localStorage.setItem('aqra_sign',JSON.stringify(o))}catch(e){}}
  async function approve(s,id){const k=K[id],c=C.cert(s,id,now());if(!c.ready)return toast('لم تكتمل الشروط بعد.');if(awardOf(s,id))return;const g=sign(),o=c.o,pt=o.passed||now();
-  const a={kind:'cert',skill:id,title:k.cert,crit:P.plain(k.crit),rule:c.list.map(x=>x[1]),on:pt,at:now(),by:g.t||'',school:g.s||'',ev:'A-'+C.hash(s.id+id+(o.final?.id||'')+(o.smpOk?.id||'')).toUpperCase(),src:[o.final?.id,o.smpOk?.id].filter(Boolean)};
+  const a={kind:'cert',skill:id,title:k.cert,crit:P.plain(k.crit),rule:c.list.map(x=>D(x[1])),on:pt,at:now(),by:g.t||'',school:g.s||'',ev:'A-'+C.hash(s.id+id+(o.final?.id||'')+(o.smpOk?.id||'')).toUpperCase(),src:[o.final?.id,o.smpOk?.id].filter(Boolean)};
   C.decide(s,id,'cert',`اعتمد المعلم شهادة «${k.n}»، ورقم دليلها ${a.ev}`,now());const ok=await W.award(s.id,'cert-'+id,a);save();toast(ok===false?'حُفظت الشهادة على جهازك، وتصل إلى الطالب حين يعود الإنترنت.':'اعتمدتَ الشهادة. يراها الطالب في صفحته.');render()}
  function wrap(x,t,w){const L=[];let c='';t.split(/\s+/).forEach(v=>{const y=c?c+' '+v:v;if(x.measureText(y).width>w&&c){L.push(c);c=v}else c=y});if(c)L.push(c);return L}
  async function paint(a,name){const Wd=1240,H=1754,c=document.createElement('canvas');c.width=Wd;c.height=H;const x=c.getContext('2d');
   try{await Promise.race([Promise.all(['700 90px Amiri','400 44px Amiri'].map(f=>document.fonts.load(f,'شهادة إتقان'))),new Promise(r=>setTimeout(r,4000))])}catch(e){}
   const F=(n,w=400)=>`${w} ${n}px Amiri, "Noto Naskh Arabic", "Traditional Arabic", serif`;x.direction='rtl';x.textAlign='center';x.fillStyle='#fffdf7';x.fillRect(0,0,Wd,H);
   x.strokeStyle='#173f8a';x.lineWidth=10;x.strokeRect(50,50,Wd-100,H-100);x.strokeStyle='#c99a1e';x.lineWidth=4;x.strokeRect(74,74,Wd-148,H-148);
-  const M=Wd/2;let y=230;const T=(t,n,w,col,gap,mw=Wd-300)=>{x.font=F(n,w);x.fillStyle=col;wrap(x,t,mw).forEach(l=>{x.fillText(l,M,y);y+=n*1.55});y+=gap};
-  if(a.school)T(a.school,46,700,'#173f8a',10);y=Math.max(y,310);T('شهادة إتقان مهارة',92,700,'#173f8a',30);T('تُمنح إلى',44,400,'#444',6);
-  x.font=F(84,700);let n=84;while(n>44&&x.measureText(name).width>Wd-260)x.font=F(n-=4,700);T(name,n,700,'#8a2a12',0);x.strokeStyle='#c99a1e';x.lineWidth=3;x.beginPath();x.moveTo(M-300,y-70);x.lineTo(M+300,y-70);x.stroke();y+=20;
+  const M=Wd/2;let y=130;const T=(t,n,w,col,gap,mw=Wd-300)=>{x.font=F(n,w);x.fillStyle=col;wrap(x,t,mw).forEach(l=>{y+=n;x.fillText(l,M,y);y+=n*.55});y+=gap};
+  if(a.school)T(a.school,46,700,'#173f8a',10);y=Math.max(y,230);T('شهادة إتقان مهارة',92,700,'#173f8a',30);T('تُمنح إلى',44,400,'#444',6);
+  x.font=F(84,700);let n=84;while(n>44&&x.measureText(name).width>Wd-260)x.font=F(n-=4,700);T(name,n,700,'#8a2a12',0);x.strokeStyle='#c99a1e';x.lineWidth=3;x.beginPath();x.moveTo(M-300,y+8);x.lineTo(M+300,y+8);x.stroke();y+=50;
   T('تقديرًا لإتقان مهارة',44,400,'#444',4);T(a.title,58,700,'#173f8a',26);T('المعيار الذي تحقق',38,700,'#444',2);(a.rule||[]).forEach(r=>T('• '+r.replace(/\s*\(.*\)$/,''),36,400,'#222',2));
   y=Math.max(y+40,1400);const D=t=>new Date(t).toLocaleDateString('ar-AE-u-nu-arab',{day:'numeric',month:'long',year:'numeric'}),cell=(cx,h,v)=>{x.font=F(34);x.fillStyle='#666';x.fillText(h,cx,y);x.font=F(42,700);x.fillStyle='#222';let q=42;while(q>24&&x.measureText(v).width>480)x.font=F(q-=2,700);x.fillText(v,cx,y+62)};
   cell(Wd-330,'تاريخ الإتقان',D(a.on));cell(330,'اعتمدها المعلم',a.by||'....................');x.font=F(28);x.fillStyle='#666';x.fillText('رقم الدليل: \u2066'+a.ev+'\u2069  ·  '+(P.db().settings.name||'أقرأ وأعبّر'),M,H-118);return c}
@@ -367,24 +366,24 @@ function AqraMastery(P){
   $('#app').innerHTML=`<div class="row noprint" style="justify-content:space-between"><button class="btn" id="cb">رجوع</button><div class="row"><button class="btn pri" id="cpdf" disabled>نزّل الشهادة PDF</button><button class="btn" id="cprt" disabled>اطبع</button></div></div><div class="mspaper" id="cpv"><p class="mut">تُجهَّز الشهادة…</p></div>`;
   $('#cb').onclick=()=>go(S.role==='teacher'?'teacher':S.role==='parent'?'parent':'msme');
   paint(a,s.name).then(c=>{if(!$('#cpv'))return;const i=new Image();i.alt=`شهادة إتقان: ${s.name}، ${a.title}، ${fmt(a.on)}، رقم الدليل ${a.ev}`;i.src=c.toDataURL('image/jpeg',.92);$('#cpv').replaceChildren(i);$('#cpdf').disabled=$('#cprt').disabled=false;
-   $('#cpdf').onclick=async()=>{const l=document.createElement('a');l.href=URL.createObjectURL(await pdf(c));l.download=`شهادة ${s.name} - ${nm(a.skill)}.pdf`;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4)};$('#cprt').onclick=()=>window.print()})}
+   $('#cpdf').onclick=async()=>{const l=document.createElement('a');l.href=URL.createObjectURL(await pdf(c));l.download=`شهادة-${s.name}-${nm(a.skill)}.pdf`.replace(/[^\u0600-\u06FF\w.-]+/g,'-');document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4)};$('#cprt').onclick=()=>window.print()})}
 
  /* ---------- المعلم ---------- */
- const line=e=>`${fmt(e.ts)}: ${TN[e.t]||e.t}، ${e.t==='teacher'?esc(e.why||''):e.m?`${ar(e.s)} من ${ar(e.m)}`:'اطّلع على الشرح'}${e.help?`، منها ${ar(e.help)} بمساعدة لم تُحسب`:''}${e.tech?`، وتعطّل صوت ${ar(e.tech)}`:''}${e.old?' (سجل قديم بلا تفاصيل)':''}${e.w?.length?`<br><span class="small">أخطاؤه: ${e.w.map(w=>`<bdi>${esc(w[0])}</bdi>: اختار «${esc(w[1]||'لا أعرف')}» والصواب «${esc(w[2])}»`).join('؛ ')}</span>`:''}`;
- function teacher(s){demo(s);if(!s.place&&!s.ms)return '';const T=C.all(s,now()),n=C.next(s,now()),m=C.M(s),k=K[n.sk],by=f=>MSK.filter(x=>f(T[x.id])),names=L=>L.map(x=>esc(x.n)).join('، ')||'لا شيء';
-  const weak=by(o=>['doubt','need','near'].includes(o.was)||['doubt','need'].includes(o.st)),good=by(o=>['seen','ok','stable'].includes(o.st)),un=by(o=>o.st==='unk');
+ const line=e=>`${D(fmt(e.ts))}: ${TN[e.t]||e.t}، ${e.t==='teacher'?esc(e.why||''):e.m?`${ar(e.s)} من ${ar(e.m)}`:'اطّلع على الشرح'}${e.help?`، منها ${ar(e.help)} بمساعدة لم تُحسب`:''}${e.tech?`، وتعطّل صوت ${ar(e.tech)}`:''}${e.old?' (سجل قديم بلا تفاصيل)':''}${e.w?.length?`<br><span class="small">أخطاؤه: ${e.w.map(w=>`<bdi>${esc(w[0])}</bdi>: اختار «${esc(w[1]||'لا أعرف')}» والصواب «${esc(w[2])}»`).join('؛ ')}</span>`:''}`;
+ function teacher(s){demo(s);if(!s.place&&!s.ms)return '';const T=C.all(s,now()),n=C.next(s,now()),m=C.M(s),k=K[n.sk],by=f=>MSK.filter(x=>f(T[x.id])),names=L=>L.map(x=>esc(x.n)+(L===weak&&['ok','stable'].includes(T[x.id].st)?' (أتقنها بعد ذلك)':'')).join('، ')||'لا شيء';
+  const weak=by(o=>['doubt','need','near'].includes(o.was)||['doubt','need'].includes(o.st)),good=by(o=>['seen','ok','stable'].includes(o.st)).filter(x=>!weak.includes(x)),un=by(o=>o.st==='unk');
   const E=Object.entries(m.ev).flatMap(([id,L])=>L.map(e=>({...e,sk:id}))).sort((a,b)=>b.ts-a.ts),work=E.filter(e=>e.t!=='place').slice(0,4),log=m.log.slice(-4).reverse(),dec=m.log.length>1;
   const near=[...new Set([...by(o=>['ok','stable','wait'].includes(o.st)).map(x=>x.id),n.sk])].filter(id=>K[id]&&!awardOf(s,id)).slice(0,4),A=W.awards(s.id).filter(a=>a.kind==='cert');
   const smp=k?.smp?C.samplesOf(s,k):[];
   return `<div class="card mst6"><h3>من السبر إلى الشهادة</h3><dl>
    <dt>ماذا كشف السبر؟</dt><dd>${weak.length?`<b>يحتاج إلى عمل:</b> ${names(weak)}. `:'لم يظهر ضعف مؤكد. '}<b>سليم:</b> ${names(good)}.${un.length?` <span class="mut">لم يُقَس بعد: ${ar(un.length)} مهارة، ولا نعدّها ضعفًا.</span>`:''}</dd>
-   <dt>لماذا هذه الخطوة؟</dt><dd>${k||n.act==='probe'?`<b>${n.act==='probe'?'سبر قصير':`${ACTT[n.act]} «${esc(k.n)}»`}.</b> `:''}${esc(n.why)}.${n.ex?` مثال: اختار «${esc(n.ex[1]||'لا أعرف')}» والصواب «${esc(n.ex[2])}».`:''}</dd>
+   <dt>لماذا هذه الخطوة؟</dt><dd>${k||n.act==='probe'?`<b>${n.act==='probe'?'سبر قصير':`${ACTT[n.act]} «${esc(k.n)}»`}.</b> `:''}${esc(D(n.why))}.${n.ex?` مثال: اختار «${esc(n.ex[1]||'لا أعرف')}» والصواب «${esc(n.ex[2])}».`:''}</dd>
    <dt>ماذا فعل؟</dt><dd>${work.length?`<ul>${work.map(e=>`<li><b>${esc(nm(e.sk))}</b>، ${line(e)}</li>`).join('')}</ul>`:'لم يبدأ خطواته بعد السبر.'}</dd>
    <dt>أين الدليل؟</dt><dd><details><summary>كل الأدلة (${ar(E.length)})</summary><ul>${E.map(e=>`<li><b>${esc(nm(e.sk))}</b>، ${line(e)}</li>`).join('')}</ul></details>${smp.length?`<p class="small">عيناته في هذه المهارة: ${ar(smp.length)}، وتجدها في «أعماله بالترتيب».</p>`:''}</dd>
-   <dt>أي قرار تغيّر؟</dt><dd>${log.length?`<ul>${log.map(l=>`<li>${fmt(l.ts)}: ${esc(l.why)}.</li>`).join('')}</ul>`:'لم يتغير قرار بعد.'}</dd>
-   <dt>الشهادة</dt><dd>${A.map(a=>`<p>✓ نال «${esc(nm(a.skill))}» في ${fmt(a.at)}. <button class="btn sm" data-ms="cert:${esc(a.id)}">افتحها</button></p>`).join('')}${near.map(id=>{const c=C.cert(s,id,now());return `<div class="mscert ${c.ready?'ok':''}"><b>${esc(nm(id))}: ${c.ready?'اكتملت الشروط':'لم تُمنح بعد، لأن الناقص هو'}</b><ul>${c.list.filter(x=>c.ready||!x[0]).map(x=>`<li>${x[0]?'✓':'○'} ${esc(x[1])}</li>`).join('')}</ul>${c.ready?`<button class="btn pri" data-ms="ok:${s.id}:${id}">اعتمد الشهادة</button>`:''}</div>`}).join('')||(A.length?'':'لا مهارة قريبة من الشهادة بعد.')}</dd></dl>
+   <dt>أي قرار تغيّر؟</dt><dd>${log.length?`<ul>${log.map(l=>`<li>${D(fmt(l.ts))}: ${esc(l.why)}.</li>`).join('')}</ul>`:'لم يتغير قرار بعد.'}</dd>
+   <dt>الشهادة</dt><dd>${A.map(a=>`<p>✓ نال «${esc(nm(a.skill))}» في ${D(fmt(a.at))}. <button class="btn sm" data-ms="cert:${esc(a.id)}">افتحها</button></p>`).join('')}${near.map(id=>{const c=C.cert(s,id,now());return `<div class="mscert ${c.ready?'ok':''}"><b>${esc(nm(id))}: ${c.ready?'اكتملت الشروط':'لم تُمنح بعد، لأن الناقص هو'}</b><ul>${c.list.filter(x=>c.ready||!x[0]).map(x=>`<li>${x[0]?'✓':'○'} ${esc(D(x[1]))}</li>`).join('')}</ul>${c.ready?`<button class="btn pri" data-ms="ok:${s.id}:${id}">اعتمد الشهادة</button>`:''}</div>`}).join('')||(A.length?'':'لا مهارة قريبة من الشهادة بعد.')}</dd></dl>
    <form data-pin="${s.id}" class="mspin"><b>هل ترى خطوة أنسب؟</b>${m.pin&&K[m.pin.sk]?`<p>اخترتَ له «${esc(nm(m.pin.sk))}»: ${esc(m.pin.why)}. <button type="button" class="btn sm" data-ms="unpin:${s.id}">ألغِ اختياري</button></p>`:''}<div class="row"><select name="sk" aria-label="المهارة">${MSK.map(x=>`<option value="${x.id}" ${x.id===n.sk?'selected':''}>${esc(x.n)}</option>`).join('')}</select><input name="why" type="text" placeholder="السبب" aria-label="سبب اختيارك" required><button class="btn">اجعله درسه التالي</button></div></form>
-   <details><summary>حالة كل مهارة (${ar(MSK.length)})</summary><div class="scroll"><table class="stack"><thead><tr><th>المهارة</th><th>الحالة</th><th>كفاية الدليل</th><th>آخر دليل</th></tr></thead><tbody>${MSK.map(x=>{const o=T[x.id];return `<tr><td>${esc(x.n)}</td><td><span class="pill ${ST[o.st][1]}">${ST[o.st][0]}</span>${o.hold?`<br><span class="small">${esc(o.hold)}</span>`:''}</td><td>${['لا دليل','ضعيف','متوسط','كافٍ'][o.suff]}${o.stale?'، وقديم':''}</td><td>${o.last?fmt(o.last):''}</td></tr>`}).join('')}</tbody></table></div></details>
+   <details><summary>حالة كل مهارة (${ar(MSK.length)})</summary><div class="scroll"><table class="stack"><thead><tr><th>المهارة</th><th>الحالة</th><th>كفاية الدليل</th><th>آخر دليل</th></tr></thead><tbody>${MSK.map(x=>{const o=T[x.id];return `<tr><td>${esc(x.n)}</td><td><span class="pill ${ST[o.st][1]}">${ST[o.st][0]}</span>${o.hold?`<br><span class="small">${esc(o.hold)}</span>`:''}</td><td>${['لا دليل','ضعيف','متوسط','كافٍ'][o.suff]}${o.stale?'، وقديم':''}</td><td>${o.last?D(fmt(o.last)):''}</td></tr>`}).join('')}</tbody></table></div></details>
    ${k?`<details><summary>كيف أساعده في هذه المهارة؟</summary><p><b>في الصف:</b> ${esc(k.group)}</p><p><b>في البيت:</b> ${esc(k.home)}</p></details>`:''}</div>`}
  const active=L=>L.filter(s=>s.place||s.ms);
  function need(L){L.forEach(demo);const rd=[],st=[];active(L).forEach(s=>MSK.forEach(k=>{const o=C.status(s,k.id,now());if(['ok','stable'].includes(o.st)&&C.cert(s,k.id,now()).ready&&!awardOf(s,k.id))rd.push([s,k]);if(o.st==='need'&&(o.fails>=2||o.slip))st.push([s,k,o.slip?'تراجع بعد أن أتقن':'تعثّر '+(o.fails===2?'مرتين':ar(o.fails)+' مرات')+' في']);if(o.st==='near'&&k.only!=='smp'&&C.freshCount(s,k.id,now())<C.RULE.minFinal)st.push([s,k,'نفدت أسئلة التقويم الجديدة، فيحتاج إلى أن تسأله بنفسك في'])}));
@@ -409,4 +408,4 @@ function AqraMastery(P){
    if(!id||!K[id])return;(by[id]=by[id]||[]).push({it:{asp:'',k:it.say?'h':'c',say:it.say,show:it.show,q:it.q||'',opts:[it.opts?it.opts[it.a]:it.a||'']},ok:a.ok===true,ans:a.ok==='idk'?'لا أعرف':a.ans})});
   s.ms=s.ms||{ev:{},used:{},log:[]};s.ms.old=1;const m=C.M(s);for(const id in by)C.push(m,id,{ts:t,t:'place',...C.tally(by[id])});const x=C.next(s,t);C.decide(s,x.sk||'',x.act,x.why,t)}
 
- return {core:C,run:P.run,db:P.db,home,teacher,need,groups,parent,settings,place,bind:bindAll,start,views:{ms:vRun,msdone:vDone,msme:vMine,mscert:vCert}}}
+ return {core:C,run:P.run,db:P.db,go,home,teacher,need,groups,parent,settings,place,bind:bindAll,start,views:{ms:vRun,msdone:vDone,msme:vMine,mscert:vCert}}}

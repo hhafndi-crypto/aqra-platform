@@ -53,7 +53,7 @@ test('الشهادة لا تصدر لمن أنهى الأنشطة دون أدا�
 
 test('الشهادة لا تصدر وعينة الأداء تنتظر المراجعة، ولا لمن سمع قبل القراءة، وتصدر بعد الاعتماد',()=>{const M=core(),s=stu('ع');pass(M,s,'mad_r',T0);const now=T0+2*DAY;samples['ع']=[];A.equal(M.next(s,now).act,'sample');A.equal(M.cert(s,'mad_r',now).ready,false);
  samples['ع']=[{skill:'rd_mad',st:'sent',t:now}];A.equal(M.cert(s,'mad_r',now).ready,false);A.match(M.cert(s,'mad_r',now).list.at(-1)[1],/تنتظر المراجعة/);
- samples['ع']=[{skill:'rd_mad',st:'ok',helped:true,t:now}];A.equal(M.cert(s,'mad_r',now).ready,false);A.match(M.cert(s,'mad_r',now).list.at(-1)[1],/سمع الكلمات/);
+ samples['ع']=[{skill:'rd_mad',st:'ok',helped:true,t:now}];A.equal(M.cert(s,'mad_r',now).ready,false);A.match(M.cert(s,'mad_r',now).list.at(-1)[1],/سُمعت الكلمات/);
  samples['ع'].push({skill:'rd_mad',st:'ok',t:now+1});A.equal(M.cert(s,'mad_r',now+2).ready,true)});
 
 test('صوت معطل: البند لا يُحسب، ولا يصدر حكم إن قلّت البنود',()=>{const M=core(),s=stu('س'),F=M.draw(s,'snd',6,{fresh:true}),R=ans(M,F);R.slice(0,3).forEach(a=>{a.tech=1;a.ok=false});const e={ts:T0,t:'final',...M.tally(R)};A.equal(e.m,3);M.push(M.M(s),'snd',e);A.notEqual(M.status(s,'snd',T0).st,'need');A.equal(M.cert(s,'snd',T0).ready,false);
