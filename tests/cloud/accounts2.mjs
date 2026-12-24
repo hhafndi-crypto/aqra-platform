@@ -1,0 +1,32 @@
+import {initializeApp} from 'firebase/app';import {getAuth,connectAuthEmulator,signInWithEmailAndPassword as si,createUserWithEmailAndPassword as cu} from 'firebase/auth';
+import * as L from 'firebase/firestore/lite';import {createRequire} from 'module';const {chromium}=createRequire(import.meta.url)('playwright');
+const K='z'+Date.now()%1e6,ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
+const cl=n=>{const a=initializeApp({apiKey:'fake',projectId:'demo-aqra'},n),au=getAuth(a),d=L.getFirestore(a);connectAuthEmulator(au,'http://127.0.0.1:9099',{disableWarnings:true});L.connectFirestoreEmulator(d,'127.0.0.1',8080);return {au,d}};
+const no=async(p,m)=>{try{await p();ok(false,m)}catch(e){ok(/permission/.test(e.code),m+' ['+e.code+']')}},yes=async(p,m)=>{try{await p();ok(true,m)}catch(e){ok(false,m+' '+e.code)}};
+const ad=cl('ad');await si(ad.au,'main@school.example','main-pass-1');const W=(p,v)=>L.setDoc(L.doc(ad.d,p),v),ts=L.serverTimestamp;
+const make=async(code,data)=>{const c=cl(code),u=(await cu(c.au,`${code}.1@aqra.example`,'123456')).user.uid;if(data){await W('users/'+u,{...data,code});await W('logins/'+code,{v:1,uid:u})}c.uid=u;return c};
+const a=K+'a',b=K+'b',c1=K+'c1',c2=K+'c2';
+for(const [s,c] of [[a,c1],[b,c2]])await W('students/s'+s,{code:s,cls:c,f:{},u:ts()});
+const A=await make(a,{role:'student',sid:'s'+a,cls:c1}),B=await make(b,{role:'student',sid:'s'+b,cls:c2}),T=await make(K+'t',{role:'teacher',classes:[c1]}),P=await make('p'+a,{role:'parent',sid:'s'+a,cls:c1}),X=await make(K+'x');
+const D=new Date(),ym=D.getFullYear()+String(D.getMonth()+1).padStart(2,'0'),g=(c,p)=>()=>L.getDoc(L.doc(c.d,p)),s=(c,p,v,o)=>()=>L.setDoc(L.doc(c.d,p),v,o||{}),m={merge:true};
+const rec=(sid,cls,j)=>({sid:'s'+sid,cls,ym,j:JSON.stringify(j||{log:[],reviews:[],nk:{}}),u:ts()});
+await yes(g(A,'students/s'+a),'student reads own');await no(g(A,'students/s'+b),'student reads other');await no(()=>L.getDocs(L.collection(A.d,'students')),'student lists all');
+await yes(s(A,'students/s'+a,{f:{last:'5'},u:ts()},m),'student writes own');await no(s(A,'students/s'+a,{cls:c2,u:ts()},m),'student changes class');await no(s(A,'students/s'+b,{f:{last:'5'},u:ts()},m),'student writes other');
+await no(s(A,'users/'+A.uid,{role:'teacher',classes:[c1,c2]}),'student promotes self');await no(s(X,'users/'+X.uid,{role:'teacher',classes:[c1]}),'stranger registers as teacher');await no(g(X,'shared/main'),'stranger reads shared');await no(g(X,'students/s'+a),'stranger reads student');
+await no(s(A,'shared/main',{j:'{}'}),'student writes shared');await no(s(T,'shared/main',{j:'{}'}),'teacher writes shared');await no(s(A,'logins/'+b,{v:9}),'student changes login');
+await no(s(A,`rec/s${b}_${ym}_s`,rec(b,c2)),'student writes other record');await no(s(A,`rec/s${a}_${ym}_${T.uid}`,rec(a,c1)),'student forges teacher marking');
+await yes(g(T,'students/s'+a),'teacher reads own class');await no(g(T,'students/s'+b),'teacher reads other class');await no(s(T,`rec/s${b}_${ym}_${T.uid}`,rec(b,c1)),'teacher writes other class');await no(s(T,`rec/s${a}_${ym}_s`,rec(a,c1)),'teacher overwrites student part');
+await yes(g(P,'students/s'+a),'parent reads child');await no(g(P,'students/s'+b),'parent reads other');await no(s(P,'students/s'+a,{f:{last:'7'},u:ts()},m),'parent writes');
+await yes(s(A,`rec/s${a}_${ym}_s`,rec(a,c1,{log:[],reviews:[{id:'r'+K,sid:'s'+a,ts:Date.now(),kind:'write',status:'pending',title:'كتابة',q:'اكتب جملة',ans:'ذهبت الى المدرسه',crit:[],self:[]}],nk:{}})),'student sends writing');
+await W('students/s'+a,{code:a,cls:c1,f:{place:JSON.stringify({at:Date.now(),profile:'x',reason:'x',raw:{}})},u:ts()});
+const br=await chromium.launch();const mk=async(n,port=8123)=>{const p=await(await br.newContext({serviceWorkers:'block'})).newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>ok(false,n+' '+e.message.slice(0,200)));await p.goto(`http://localhost:${port}/`);return p};
+const login=async(p,t,c,w)=>{await p.click(`[data-lt=${t}]`);await p.fill('#lcode',c);await p.fill('#lpin',w);await p.click('#lf button[type=submit]')};
+const step=async(n,f)=>{try{await f()}catch(e){ok(false,n+': '+e.message.slice(0,250))}};
+await Promise.all([step('marking',async()=>{const t=await mk('t');await login(t,'teacher',K+'t','123456');await t.waitForSelector('#csv');await t.click('[data-t=review]');await t.fill('[data-note]','أحسنت، صحّح الهمزة.');await t.evaluate(()=>{const n=new Set();document.querySelectorAll('#wcur [data-c]').forEach(b=>n.add(b.dataset.c));n.forEach(c=>document.querySelector(`#wcur [data-c="${c}"][data-v="1"]`).click())});await t.click('[data-end=back]');await t.waitForTimeout(4500);
+  const p=await mk('s');await login(p,'student',a,'123456');await p.waitForSelector('#dstart',{state:'attached'});ok(/صحّح الهمزة/.test(await p.textContent('#app')),'student sees teacher comment');
+  // دون إنترنت: العمل يبقى على الجهاز ثم يصل
+  await p.evaluate(()=>document.querySelector('#cnm')&&document.querySelector('#dlgClose').click());await p.context().setOffline(true);await p.click('#seen');await p.click('#tools [data-a=out]');await p.waitForSelector('#lf',{timeout:12000});
+  const k=await p.evaluate(()=>Object.keys(localStorage).filter(k=>/^aqra_c_/.test(k)));ok(k.length===1,'offline logout keeps the work');
+  await p.context().setOffline(false);await login(p,'student',a,'123456');await p.waitForSelector('#dstart',{state:'attached'});await p.waitForTimeout(1500);const j=(await L.getDoc(L.doc(ad.d,`rec/s${a}_${ym}_s`))).data().j;ok(/"seen":true/.test(j),'offline work reached server later')}),
+ step('off',async()=>{const o=await mk('off',8124);ok(!await o.$('#lstay')&&!await o.$('.cchip'),'accounts hidden when not configured');await o.fill('#lcode','101');await o.fill('#lpin','1234').catch(()=>{});await o.click('[data-lt=teacher]');ok(!await o.$('#lcode'),'teacher form as before');await o.fill('#lpin','1234');await o.click('#lf button[type=submit]');await o.waitForSelector('#gbar');for(const t of ['class','student','lessons','settings','daily','review']){await o.click(`[data-t=${t}]`)}ok(await o.$('#tv'),'teacher tabs work when off')})]);
+await br.close();process.exit();
