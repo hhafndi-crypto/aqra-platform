@@ -42,7 +42,7 @@ function AqraDaily(P){
   const m=/^§(\d+):(\d+)-(\d+)$/.exec(ref);if(!m)return Promise.resolve();
   const [i,a,b]=m.slice(1).map(Number),T=BANK_T[i],id=++tick,s=Math.max(0,T[2*a]/100-.05),e=Math.max(T[2*b+1]/100+.07,s+.3);
   return new Promise(res=>{
-   const x=new Audio(`media/bank/bk${i}.mp3`);x.preload='auto';x.playbackRate=slow?.8:1;P.setAudio(x);
+   const x=new Audio(`media/bank/bk${i}.mp3`);x.preload='auto';x.playbackRate=slow?.6:1;P.setAudio(x);
    const end=()=>{clearInterval(tm);els&&els.forEach(w=>w.classList.remove('on'));res()};let tm=0;
    x.onerror=()=>{end();toast('الصوت غير متاح الآن. تأكد من الإنترنت.')};x.onended=end;
    const run=()=>{if(id!==tick||P.getAudio()!==x)return res();x.currentTime=s;x.play().then(()=>P.sndState('ok')).catch(()=>end());
@@ -163,15 +163,15 @@ function AqraDaily(P){
    const send=()=>{const r=R();if(s&&!r.preview)P.sendReview({kind:'write',q:it.q,ans:ta.value.trim(),crit:CW,self:[]});try{localStorage.removeItem(key)}catch(e){}P.record(stage,null,{type:'poll'},ta.value);P.advance()};
    $('#dsend').onclick=()=>{const t=ta.value.trim(),c=P.checkWriting(t,it.min);if(checked)return send();
     if(c.n<it.min){$('#fb').innerHTML=`<div class="fb bad">اكتب أكثر: المطلوب ${cnt(it.min,'كلمة','كلمتان','كلمات','كلمة')} على الأقل.</div>`;return ta.focus()}
-    checked=true;const I=c.issues.slice(0,3);$('#fb').innerHTML=I.length?`<div class="fb bad"><b>انظر إلى هذا، ثم صحّح ما تراه:</b><ul>${I.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:`<div class="fb ok"><b>أحسنت!</b> كتابتك جاهزة.</div>`;$('#dsend').textContent=I.length?'أرسلها كما هي':'أرسل إلى المعلم'};
+    checked=true;const I=c.issues.slice(0,3);$('#fb').innerHTML=I.length?`<div class="fb bad"><b>انظر إلى هذا، ثم صحّح ما تراه:</b><ul>${I.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:`<div class="fb"><b>انتهى الفحص السريع.</b> أرسل كتابتك إلى معلمك ليقرأها ويصححها.</div>`;$('#dsend').textContent=I.length?'أرسلها كما هي':'أرسل إلى المعلم'};
    $('#skip').onclick=()=>{(R().skipped=R().skipped||{})[stage]=1;P.advance()}},
   drec(box,it,stage){
    box.innerHTML=`${it.bk!=null?bankImgTag(it.bk):''}<p class="rd dq">${words(it.q)}</p><div class="row">${sayBtn(it.q,'السؤال')}</div><div class="dear"><button class="btn acc" id="drb">${ic('speak')} سجّل صوتي</button><span class="pill" id="drt" hidden></span></div><audio id="dra" controls hidden></audio><p class="fb bad" id="drf" hidden></p>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="dsend" disabled>أرسل إلى المعلم</button><button class="btn" id="skip">لاحقًا</button></div>`;
    let rec=null,data=null,tm=0;const b=$('#drb');
    b.onclick=async()=>{if(rec&&rec.state==='recording')return rec.stop();P.stopAudio();
-    try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),ch=[];rec=new MediaRecorder(st,{audioBitsPerSecond:24000});rec.ondataavailable=e=>ch.push(e.data);
-     rec.onstop=()=>{clearInterval(tm);st.getTracks().forEach(t=>t.stop());const a=$('#dra');if(!a)return;const f=new FileReader();f.onload=()=>{data=f.result;a.src=data;a.hidden=false;$('#dsend').disabled=false};f.readAsDataURL(new Blob(ch,{type:rec.mimeType||'audio/webm'}));b.innerHTML=ic('speak')+' سجّل مرة أخرى';$('#drt').hidden=true};
+    try{const st=await P.openMic(),mw=P.micWatch(st,b.parentNode),ch=[];rec=new MediaRecorder(st,{audioBitsPerSecond:24000});rec.ondataavailable=e=>ch.push(e.data);
+     rec.onstop=()=>{clearInterval(tm);const silent=mw();st.getTracks().forEach(t=>t.stop());const a=$('#dra');if(!a)return;const f=new FileReader();f.onload=()=>{data=f.result;a.src=data;a.hidden=false;$('#dsend').disabled=silent};f.readAsDataURL(new Blob(ch,{type:rec.mimeType||'audio/webm'}));b.innerHTML=ic('speak')+' سجّل مرة أخرى';$('#drt').hidden=true};
      rec.start();b.textContent='أوقف التسجيل';const t0=now();$('#drt').hidden=false;tm=setInterval(()=>{const e=$('#drt');if(!e){clearInterval(tm);rec.state==='recording'&&rec.stop();return}const n=Math.floor((now()-t0)/1e3);e.textContent=ar(n)+' من '+ar(it.secs)+' ثانية';if(n>=it.secs&&rec.state==='recording')rec.stop()},250)}
     catch(e){const f=$('#drf');f.hidden=false;f.textContent='لم يعمل الميكروفون. اسمح للموقع باستعماله، أو قل جوابك لأحد في البيت ثم اضغط «لاحقًا».'}};
    $('#dsend').onclick=()=>{const r=R();if(S.uid&&!r.preview)P.sendReview({kind:'rec',q:it.q,ans:data,crit:CS,self:[]});P.record(stage,null,{type:'poll'},'audio');P.advance()};
@@ -343,8 +343,8 @@ function AqraDaily(P){
     <td>${on?`<select data-dd="${s.id}" aria-label="درس ${esc(s.name)}">${DAILY[d.lv].days.map((x,i)=>`<option value="${i+1}" ${d.day===i+1?'selected':''}>${ar(i+1)}: ${esc(plain(titleOf(d.lv,i+1)))}</option>`).join('')}${over(s)?`<option value="${d.day}" selected>أنهى المستوى</option>`:''}</select>`:''}</td><td>${!on?'':doneToday(s)?'<span class="pill ok">أنهى الدرس</span>':d.i?`<span class="pill warn">وصل إلى ${SK[ORD[d.i]][0]}</span>`:'<span class="mut">لم يبدأ</span>'}</td><td>${d.miss.map(m=>SK[m.k][0]).join('، ')}</td><td><button class="btn sm" data-as="${s.id}">شاهد صفحته</button></td></tr>`}).join('')}</tbody></table></div>
    <p class="small mut">غيّر المستوى أو الدرس، فيتغير درس الطالب على هذا الجهاز مباشرة. واختيارك الدرس يفتحه له اليوم.</p>
    <h2 style="margin-top:28px">جرّب الدروس بنفسك</h2><p>لا يُحفظ شيء من تجربتك.</p>${DAILY.map((l,i)=>`<h3>${esc(l.s)}</h3><div class="dtry">${l.days.map((x,n)=>`<button data-try="${i}.${n+1}">${x.rev?`<i>${ic('star')}</i>`:`<img src="${bkImg(x.bk)}" alt="" loading="lazy">`}<span>${ar(n+1)}. ${esc(plain(x.rev?'مراجعة الأسبوع':titleOf(i,n+1)))}</span></button>`).join('')}</div>`).join('')}`;
-  $$('[data-dl]').forEach(x=>x.onchange=()=>{const d=stu(x.dataset.dl).d;d.lv=+x.value;d.day=1;d.i=0;d.miss=[];d.done=null;save();tDaily()});
-  $$('[data-dd]').forEach(x=>x.onchange=()=>{const d=stu(x.dataset.dd).d;d.day=+x.value;d.i=0;d.done=null;save();tDaily()});
+  $$('[data-dl]').forEach(x=>x.onchange=()=>{const d=stu(x.dataset.dl).d;d.lv=+x.value;d.day=1;d.i=0;d.miss=[];d.done=null;save();P.render()});
+  $$('[data-dd]').forEach(x=>x.onchange=()=>{const d=stu(x.dataset.dd).d;d.day=+x.value;d.i=0;d.done=null;save();P.render()});
   $$('[data-try]').forEach(b=>b.onclick=()=>{const [l,n]=b.dataset.try.split('.').map(Number);start(null,l,n,true)});
   $$('[data-as]').forEach(b=>b.onclick=()=>{S.D={};go(stu(b.dataset.as).place?'home':'place',{role:'student',uid:b.dataset.as,asT:true})});
  }

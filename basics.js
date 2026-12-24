@@ -149,7 +149,7 @@ function AqraBasics(P){
   },
   /* لمس حرف أو كلمة في مكانها */
   btap(box,it,stage,m){
-   box.innerHTML=`<p class="rd" style="font-size:calc(22px * var(--fs))">${words(it.q)}</p>${it.text?'':`<div class="big">${esc(it.parts.join(''))}</div>`}
+   box.innerHTML=`<p class="rd" style="font-size:calc(22px * var(--fs))">${P.qLine(it.q)}</p>${it.text?'':`<div class="big">${esc(it.parts.join(''))}</div>`}
    <div class="bx-tap">${it.parts.map((p,i)=>`<button class="opt rd" data-i="${i}">${esc(p)}</button>`).join('')}</div>
    ${m=='check'?'<div class="row" style="margin-top:10px"><button class="idk" id="idk">لا أعرف</button></div>':''}<div id="fb"></div>`;
    let done=false;
@@ -161,7 +161,7 @@ function AqraBasics(P){
   /* وضع الحركة على الحروف */
   bmark(box,it,stage,m){
    const put=it.letters.map(()=>null);let cur=null;
-   box.innerHTML=`<p class="rd" style="font-size:calc(22px * var(--fs))">${words(it.q)}</p><p class="small mut">اخْتَرِ الْحَرَكَةَ، ثُمَّ الْمَسِ الْحَرْفَ.</p>
+   box.innerHTML=`<p class="rd" style="font-size:calc(22px * var(--fs))">${P.qLine(it.q)}</p><p class="small mut">اخْتَرِ الْحَرَكَةَ، ثُمَّ الْمَسِ الْحَرْفَ.</p>
    <div class="bx-tap" id="bxm">${HK.map(k=>`<button class="opt rd" data-m="${k}" aria-pressed="false" aria-label="${plain(HN[k])}">ـ${HM[k]}</button>`).join('')}</div>
    <div class="bx-tap" id="bxl" style="margin-top:14px">${it.letters.map((l,i)=>`<button class="opt rd" data-i="${i}">${l}</button>`).join('')}</div>
    <div class="row" style="margin-top:12px"><button class="btn pri" id="chk" disabled>${m=='check'?'التالي':'تحقق'}</button>${m=='check'?'<button class="idk" id="idk">لا أعرف</button>':''}</div><div id="fb"></div>`;
@@ -174,7 +174,7 @@ function AqraBasics(P){
   /* جواب مكتوب: يُقبل إذا ظهرت فيه الكلمة المطلوبة */
   btype(box,it,stage,m){
    box.innerHTML=`<div class="rd" style="text-align:center;font-size:calc(26px * var(--fs))">${words(it.show)}</div>${it.say?`<div class="row" style="justify-content:center">${sayBtn(it.say)}</div>`:''}
-   <p class="rd" style="font-size:calc(22px * var(--fs))">${words(it.q)}</p><div><input id="dt" type="text" class="rd" dir="rtl" autocomplete="off" spellcheck="false" aria-label="جوابي" style="font-size:calc(26px * var(--fs))">${P.kbHtml()}</div>
+   <p class="rd" style="font-size:calc(22px * var(--fs))">${P.qLine(it.q)}</p><div><input id="dt" type="text" class="rd" dir="rtl" autocomplete="off" spellcheck="false" aria-label="جوابي" style="font-size:calc(26px * var(--fs))">${P.kbHtml()}</div>
    <div class="row" style="margin-top:10px"><button class="btn pri" id="chk">تحقق</button></div><div id="fb"></div>`;
    const f=$('#dt');P.bindKb(f);
    $('#chk').onclick=()=>{const g=f.value.trim();if(!g)return f.focus();const t=plain(g).replace(/[أإآ]/g,'ا'),ok=it.keys.some(k=>t.includes(k));P.record(stage,ok,it,g);$('#chk').disabled=f.disabled=true;feedback(ok,it)};
