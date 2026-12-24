@@ -82,10 +82,10 @@ function AqraDaily(P){
    if(d.rev){const x=src[src.length-1],Q=qOf(src[0].bk);return [d.measure?{type:'dmeasure',bk:x.bk}:{type:'dread',bk:x.bk,again:1},...(Q?Q.read.slice(0,1).map(q=>ref(asQ(q,'فهم'),src[0].bk)):[])]}
    const Q=qOf(d.bk);return [{type:'dread',bk:d.bk},...(Q?Q.read.slice(0,3).map(q=>ref(asQ(q,'فهم'),d.bk)):[])]}
   if(k==='dict')return d.rev?src.map(x=>dictItem(x,shuffle(x.dict)[0])).slice(0,4):d.dict.map(x=>dictItem(d,x));
-  if(k==='hand')return [{type:'dtrace',glyphs:d.hand}];
+  if(k==='hand')return d.rev?[{type:'hw',q:'اكْتُبْ هَذِهِ الْكَلِمَاتِ وَحْدَكَ.',words:src.flatMap(x=>x.hand).filter(x=>plain(x).length>2).slice(0,3),task:`day:${lv}.${n}`,title:'خط الأسبوع',later:'hand',self:false}]:[{type:'dtrace',glyphs:d.hand}];
   const bk=d.rev?null:d.bk;
   if(k==='write')return [{type:'dwrite',bk,q:d.write[0],start:d.write[1],min:[3,6,15][lv]}];
-  return [{type:'drec',bk,q:d.speak,secs:[20,40,60][lv]}];
+  return [{type:'drec',bk,q:d.speak,secs:[20,40,60][lv],task:`day:${lv}.${n}`,title:'التحدث',priv:!d.rev}];
  }
  const asQ=(q,tag)=>({type:'choice',q:q.q,opts:q.opts,a:q.a,tag:q.tag||tag});
  const ref=(q,bk)=>Object.assign(q,{ref:'bk'+bk});
@@ -165,19 +165,11 @@ function AqraDaily(P){
     if(c.n<it.min){$('#fb').innerHTML=`<div class="fb bad">اكتب أكثر: المطلوب ${cnt(it.min,'كلمة','كلمتان','كلمات','كلمة')} على الأقل.</div>`;return ta.focus()}
     checked=true;const I=c.issues.slice(0,3);$('#fb').innerHTML=I.length?`<div class="fb bad"><b>انظر إلى هذا، ثم صحّح ما تراه:</b><ul>${I.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:`<div class="fb"><b>انتهى الفحص السريع.</b> أرسل كتابتك إلى معلمك ليقرأها ويصححها.</div>`;$('#dsend').textContent=I.length?'أرسلها كما هي':'أرسل إلى المعلم'};
    $('#skip').onclick=()=>{(R().skipped=R().skipped||{})[stage]=1;P.advance()}},
-  drec(box,it,stage){
-   box.innerHTML=`${it.bk!=null?bankImgTag(it.bk):''}<p class="rd dq">${words(it.q)}</p><div class="row">${sayBtn(it.q,'السؤال')}</div><div class="dear"><button class="btn acc" id="drb">${ic('speak')} سجّل صوتي</button><span class="pill" id="drt" hidden></span></div><audio id="dra" controls hidden></audio><p class="fb bad" id="drf" hidden></p>
-    <div class="row" style="margin-top:12px"><button class="btn pri" id="dsend" disabled>أرسل إلى المعلم</button><button class="btn" id="skip">لاحقًا</button></div>`;
-   let rec=null,data=null,tm=0;const b=$('#drb');
-   b.onclick=async()=>{if(rec&&rec.state==='recording')return rec.stop();P.stopAudio();
-    try{const st=await P.openMic(),mw=P.micWatch(st,b.parentNode),ch=[];rec=new MediaRecorder(st,{audioBitsPerSecond:24000});rec.ondataavailable=e=>ch.push(e.data);
-     rec.onstop=()=>{clearInterval(tm);const silent=mw();st.getTracks().forEach(t=>t.stop());const a=$('#dra');if(!a)return;const f=new FileReader();f.onload=()=>{data=f.result;a.src=data;a.hidden=false;$('#dsend').disabled=silent};f.readAsDataURL(new Blob(ch,{type:rec.mimeType||'audio/webm'}));b.innerHTML=ic('speak')+' سجّل مرة أخرى';$('#drt').hidden=true};
-     rec.start();b.textContent='أوقف التسجيل';const t0=now();$('#drt').hidden=false;tm=setInterval(()=>{const e=$('#drt');if(!e){clearInterval(tm);rec.state==='recording'&&rec.stop();return}const n=Math.floor((now()-t0)/1e3);e.textContent=ar(n)+' من '+ar(it.secs)+' ثانية';if(n>=it.secs&&rec.state==='recording')rec.stop()},250)}
-    catch(e){const f=$('#drf');f.hidden=false;f.textContent='لم يعمل الميكروفون. اسمح للموقع باستعماله، أو قل جوابك لأحد في البيت ثم اضغط «لاحقًا».'}};
-   $('#dsend').onclick=()=>{const r=R();if(S.uid&&!r.preview)P.sendReview({kind:'rec',q:it.q,ans:data,crit:CS,self:[]});P.record(stage,null,{type:'poll'},'audio');P.advance()};
-   $('#skip').onclick=()=>{(R().skipped=R().skipped||{})[stage]=1;P.advance()}}
+  /* في الأيام العادية تدريب خاص يسمعه الطالب وحده، وفي يوم المراجعة وفي السبر يُرسل إلى المعلم */
+  drec(box,it,stage){P.works.voice(box,{...it,later:stage,self:false,crit:['answer','clear'],pre:it.bk!=null?bankImgTag(it.bk):''},stage);
+   if(it.priv)$('#send').insertAdjacentHTML('beforebegin','<span class="small mut">تدريب خاص بك، لا يُرسل.</span>')}
  };
- const CW=['الجملة صحيحة ومفهومة','الإملاء سليم'],CS=['أجاب عن السؤال','صوته واضح'];
+ const CW=['الجملة صحيحة ومفهومة','الإملاء سليم'];
 
  /* الخط: يكتب فوق النموذج، ونقيس كم غطّى منه */
  function trace(box,it,stage){
@@ -197,12 +189,15 @@ function AqraDaily(P){
    const line=(a,b)=>{ix.strokeStyle='#173f8a';ix.lineWidth=26;ix.lineCap=ix.lineJoin='round';ix.beginPath();ix.moveTo(...a);ix.lineTo(b[0]+.1,b[1]);ix.stroke();paint()};
    c.onpointerdown=e=>{on=drawn=true;c.setPointerCapture(e.pointerId);last=pt(e);line(last,last)};c.onpointermove=e=>{if(!on)return;const p=pt(e);line(last,p);last=p};c.onpointerup=c.onpointercancel=()=>on=false;
    $('#dcl').onclick=reset;
-   $('#dck').onclick=()=>{if(!drawn)return toast('اكتب فوق الكلمة أولًا.');const m=mx.getImageData(0,0,W,H).data,n=ix.getImageData(0,0,W,H).data;let all=0,hit=0,out=0,ink2=0;for(let i=3;i<m.length;i+=16){const a=m[i]>90,b=n[i]>90;if(a){all++;if(b)hit++}if(b){ink2++;if(!a)out++}}
-    const cover=hit/Math.max(1,all),spill=out/Math.max(1,ink2),ok=cover>=.6&&spill<=.72;
-    if(!ok&&(it.tries=(it.tries||0)+1)<3){$('#fb').innerHTML=`<div class="fb bad">${cover<.6?'لم تكتب فوق الكلمة كلها. أكمل ما بقي.':'خرج الخط بعيدًا عن النموذج. امسح، واكتب فوقه بهدوء.'}</div>`;return}
-    P.record(stage,ok,{type:'dtrace',tag:'الخط'},t);it.tries=0;
-    $('#fb').innerHTML=`<div class="fb ${ok?'ok':'bad'}"><b>${ok?'أحسنت! خطك فوق النموذج.':'محاولة جيدة. سنعود إلى الخط غدًا.'}</b></div>`+nextB(g<G.length-1?'الكلمة':'التالي');$('#dck').disabled=true;
-    $('#next').onclick=()=>{if(g<G.length-1){g++;draw()}else P.advance()}}};
+   /* تدريب لا درجة فيه: تغطية النموذج لا تدل على جودة الخط */
+   $('#dck').onclick=()=>{if(!drawn)return toast('اكتب فوق الكلمة أولًا.');P.record(stage,null,{type:'poll'},t);
+    $('#fb').innerHTML=`<div class="fb"><b>${words(one?'اُنْظُرْ: هَلْ يُشْبِهُ حَرْفُكَ النَّمُوذَجَ؟':'اُنْظُرْ: هَلِ النُّقَطُ فِي مَكَانِهَا؟')}</b><p class="small mut">هذا تدريب خاص بك، ولا درجة عليه.</p></div>`+nextB(g<G.length-1?'الكلمة':'اكتب وحدك');$('#dck').disabled=true;
+    $('#next').onclick=()=>{if(g<G.length-1){g++;draw()}else alone(t)}}};
+  /* بعد التتبع: الكلمة نفسها في مكان فارغ، ثم يقارنها الطالب بالنموذج */
+  const alone=t=>{const B=[];let cur=null;box.innerHTML=`<p class="rd dq">${words('الْآنَ اكْتُبْهَا وَحْدَكَ فِي الْمَكَانِ الْفَارِغِ.')}</p><div class="wmodel rd">${esc(t)}</div><canvas id="dcv" class="dcv" width="${W}" height="360" aria-label="مكان فارغ للكتابة"></canvas><div class="row" style="margin-top:10px"><button class="btn" id="dcl">امسح</button><button class="btn pri" id="dck">انتهيت</button></div><div id="fb"></div>`;
+   const c=$('#dcv'),x=c.getContext('2d'),paint=()=>P.works.ink(x,B,W,360);paint();const pt=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*360/r.height]};
+   c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);cur=[pt(e)];B.push(cur);paint()};c.onpointermove=e=>{if(cur){cur.push(pt(e));paint()}};c.onpointerup=c.onpointercancel=()=>cur=null;$('#dcl').onclick=()=>{B.length=0;paint()};
+   $('#dck').onclick=()=>{if(!P.works.enough(B))return toast('اكتب الكلمة أولًا.');$('#dck').disabled=true;$('#fb').innerHTML=`<div class="fb"><b>قارن كلمتك بالنموذج فوقها.</b> إن أردت أن تحسّنها فامسح واكتب مرة أخرى.<p class="small mut">هذا تدريب خاص بك. في يوم المراجعة ترسل خطك إلى معلمك.</p></div>`+nextB();$('#dcl').onclick=()=>alone(t);$('#next').onclick=()=>P.advance()}};
   draw();
  }
 
@@ -225,7 +220,8 @@ function AqraDaily(P){
  /* الدرس من الاثنين إلى الجمعة. السبت والأحد عطلة، وفيهما مراجعة قصيرة لمن أراد */
  const wd=()=>new Date(now()).getDay(),weekend=()=>[0,6].includes(wd()),nextDay=()=>[5,6].includes(wd())?'يوم الاثنين':'غدًا';
  const me=()=>{const s=stu(S.uid);init(s);return s};
- function feedback(s){const fb=DB().reviews.filter(r=>r.sid===s.id&&(r.status==='done'||r.ai)&&!r.seen);if(!fb.length)return '';
+ function feedback(s){return P.works.home(s)+feedbackOld(s)}
+ function feedbackOld(s){const fb=DB().reviews.filter(r=>r.sid===s.id&&(r.status==='done'||r.ai)&&!r.seen);if(!fb.length)return '';
   return `<section class="dnote"><h2>من معلمك</h2>${fb.map(r=>`<p><b>${esc(r.title||'عملك')}:</b> ${esc(r.comment||'قيّم معلمك عملك.')}</p>${r.ai?`<p class="rd" style="font-size:20px">${esc(r.ai.corrected)}</p>${r.ai.simple?`<p><b>بكلمات أبسط:</b> <span class="rd" style="font-size:20px">${esc(r.ai.simple)}</span></p>`:''}${(r.ai.ideas||[]).length?`<p><b>أفكار تضيفها:</b> ${r.ai.ideas.map(esc).join(' · ')}</p>`:''}`:''}`).join('')}<button class="btn sm" id="seen">فهمت</button></section>`}
  function bindFeedback(s){$('#seen')?.addEventListener('click',()=>{DB().reviews.forEach(r=>{if(r.sid===s.id&&(r.status==='done'||r.ai))r.seen=true});save();P.render()})}
  function week(s,done){const d=s.d,shown=done?d.last.day:d.day,w=Math.ceil(shown/5);
