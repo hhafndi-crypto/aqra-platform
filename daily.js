@@ -170,8 +170,8 @@ function AqraDaily(P){
     <div class="row" style="margin-top:12px"><button class="btn pri" id="dsend" disabled>أرسل إلى المعلم</button><button class="btn" id="skip">لاحقًا</button></div>`;
    let rec=null,data=null,tm=0;const b=$('#drb');
    b.onclick=async()=>{if(rec&&rec.state==='recording')return rec.stop();P.stopAudio();
-    try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),ch=[];rec=new MediaRecorder(st,{audioBitsPerSecond:24000});rec.ondataavailable=e=>ch.push(e.data);
-     rec.onstop=()=>{clearInterval(tm);st.getTracks().forEach(t=>t.stop());const a=$('#dra');if(!a)return;const f=new FileReader();f.onload=()=>{data=f.result;a.src=data;a.hidden=false;$('#dsend').disabled=false};f.readAsDataURL(new Blob(ch,{type:rec.mimeType||'audio/webm'}));b.innerHTML=ic('speak')+' سجّل مرة أخرى';$('#drt').hidden=true};
+    try{const st=await P.openMic(),mw=P.micWatch(st,b.parentNode),ch=[];rec=new MediaRecorder(st,{audioBitsPerSecond:24000});rec.ondataavailable=e=>ch.push(e.data);
+     rec.onstop=()=>{clearInterval(tm);const silent=mw();st.getTracks().forEach(t=>t.stop());const a=$('#dra');if(!a)return;const f=new FileReader();f.onload=()=>{data=f.result;a.src=data;a.hidden=false;$('#dsend').disabled=silent};f.readAsDataURL(new Blob(ch,{type:rec.mimeType||'audio/webm'}));b.innerHTML=ic('speak')+' سجّل مرة أخرى';$('#drt').hidden=true};
      rec.start();b.textContent='أوقف التسجيل';const t0=now();$('#drt').hidden=false;tm=setInterval(()=>{const e=$('#drt');if(!e){clearInterval(tm);rec.state==='recording'&&rec.stop();return}const n=Math.floor((now()-t0)/1e3);e.textContent=ar(n)+' من '+ar(it.secs)+' ثانية';if(n>=it.secs&&rec.state==='recording')rec.stop()},250)}
     catch(e){const f=$('#drf');f.hidden=false;f.textContent='لم يعمل الميكروفون. اسمح للموقع باستعماله، أو قل جوابك لأحد في البيت ثم اضغط «لاحقًا».'}};
    $('#dsend').onclick=()=>{const r=R();if(S.uid&&!r.preview)P.sendReview({kind:'rec',q:it.q,ans:data,crit:CS,self:[]});P.record(stage,null,{type:'poll'},'audio');P.advance()};
