@@ -9,7 +9,7 @@ exports.up=async()=>{if(base)return base;srv=http.createServer((q,s)=>{let u=dec
  await new Promise(r=>srv.listen(0,r));return base=`http://localhost:${srv.address().port}/`};
 exports.ok=(c,m)=>{n++;if(!c){fails++;process.exitCode=1}console.log((c?'نجح  ':'فشل  ')+m)};
 exports.done=async b=>{console.log(`--- ${n-fails} من ${n} نجحت`);await b.close();srv?.close()};
-exports.launch=wav=>chromium.launch({...(process.env.BASE&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{}),args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',...(wav?['--use-file-for-fake-audio-capture='+wav]:[]),'--autoplay-policy=no-user-gesture-required']});
+exports.launch=wav=>chromium.launch({...(process.env.BASE&&!/localhost|127\.0/.test(process.env.BASE)&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{}),args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',...(wav?['--use-file-for-fake-audio-capture='+wav]:[]),'--autoplay-policy=no-user-gesture-required']});
 exports.phone=devices['Pixel 7'];exports.desk={viewport:{width:1280,height:900},deviceScaleFactor:2};
 exports.page=async(b,o={},at='2026-12-25T09:00:00')=>{const c=await b.newContext({serviceWorkers:'block',acceptDownloads:true,...o});const p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>m.type()==='error'&&!/Failed to load|ERR_/.test(m.text())&&p.errs.push(m.text().slice(0,300)));
  await p.route('**/*',r=>{const u=decodeURIComponent(r.request().url());if([...exports.block].some(x=>u.includes(x)))return r.abort();return r.continue()});await p.clock.install({time:new Date(at)});p.ctx=c;return p};
